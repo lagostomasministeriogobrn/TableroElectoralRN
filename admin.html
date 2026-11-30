@@ -147,7 +147,7 @@
                             <option value="Avellaneda">Avellaneda (→ Valle Medio)</option>
                             <option value="Pichi Mahuida">Pichi Mahuida (→ Valle Medio)</option>
                             <option value="Bariloche">Bariloche (→ Circuito Andino)</option>
-                            <option value="Ñorquincó">Ñorquincó (→ Circuito Andino)</option>
+                            <option value="Ñorquinco">Ñorquinco (→ Circuito Andino)</option>
                             <option value="Pilcaniyeu">Pilcaniyeu (→ Circuito Andino)</option>
                             <option value="San Antonio">San Antonio (→ Circuito Atlántico)</option>
                             <option value="Valcheta">Valcheta (→ Circuito Atlántico)</option>
@@ -339,7 +339,7 @@
             "Avellaneda": "Valle Medio",
             "Pichi Mahuida": "Valle Medio",
             "Bariloche": "Circuito Andino",
-            "Ñorquincó": "Circuito Andino",
+            "Ñorquinco": "Circuito Andino",
             "Pilcaniyeu": "Circuito Andino",
             "San Antonio": "Circuito Atlántico",
             "Valcheta": "Circuito Atlántico",
@@ -352,7 +352,7 @@
         const DEPTOS_ESPERADOS_POR_CIRCUITO = {
             "Valle Inferior": ["Adolfo Alsina", "Conesa"],
             "Valle Medio": ["Avellaneda", "Pichi Mahuida"],
-            "Circuito Andino": ["Bariloche", "Ñorquincó", "Pilcaniyeu"],
+            "Circuito Andino": ["Bariloche", "Ñorquinco", "Pilcaniyeu"],
             "Circuito Atlántico": ["San Antonio", "Valcheta"],
             "Línea Sur": ["Nueve de Julio", "Veinticinco de Mayo"],
             "Alto Valle": ["General Roca"],
@@ -505,7 +505,6 @@
         function leerFilasDesdeBIFF8(arrayBuffer) {
             const bytes = new Uint8Array(arrayBuffer);
             if (bytes.length < 512) return null;
-            // Verificar firma OLE Compound Document (D0 CF 11 E0)
             if (bytes[0] !== 0xD0 || bytes[1] !== 0xCF || bytes[2] !== 0x11 || bytes[3] !== 0xE0) {
                 return null;
             }
@@ -558,7 +557,7 @@
                 const dStart = pos + 4;
                 pos += 4 + recLen;
 
-                if (recId === 0x00FC) { // SST
+                if (recId === 0x00FC) {
                     const cstUnique = wbView.getUint32(dStart + 4, true);
                     let p = dStart + 8;
                     const dEnd = dStart + recLen;
@@ -584,14 +583,14 @@
                         p += crun * 4 + cbExtRst;
                         sst.push(str);
                     }
-                } else if (recId === 0x00FD && recLen >= 10) { // LABELSST
+                } else if (recId === 0x00FD && recLen >= 10) {
                     const r = wbView.getUint16(dStart, true);
                     const c = wbView.getUint16(dStart + 2, true);
                     const isst = wbView.getUint32(dStart + 6, true);
                     cells.set(`${r},${c}`, sst[isst] ?? "");
                     if (r > maxR) maxR = r;
                     if (c > maxC) maxC = c;
-                } else if (recId === 0x0204 && recLen >= 8) { // LABEL
+                } else if (recId === 0x0204 && recLen >= 8) {
                     const r = wbView.getUint16(dStart, true);
                     const c = wbView.getUint16(dStart + 2, true);
                     const slen = wbView.getUint16(dStart + 6, true);
@@ -602,21 +601,21 @@
                     cells.set(`${r},${c}`, str);
                     if (r > maxR) maxR = r;
                     if (c > maxC) maxC = c;
-                } else if (recId === 0x0203 && recLen >= 14) { // NUMBER
+                } else if (recId === 0x0203 && recLen >= 14) {
                     const r = wbView.getUint16(dStart, true);
                     const c = wbView.getUint16(dStart + 2, true);
                     const val = wbView.getFloat64(dStart + 6, true);
                     cells.set(`${r},${c}`, val);
                     if (r > maxR) maxR = r;
                     if (c > maxC) maxC = c;
-                } else if (recId === 0x027E && recLen >= 10) { // RK
+                } else if (recId === 0x027E && recLen >= 10) {
                     const r = wbView.getUint16(dStart, true);
                     const c = wbView.getUint16(dStart + 2, true);
                     const rk = wbView.getUint32(dStart + 6, true);
                     cells.set(`${r},${c}`, decodeRKValue(rk));
                     if (r > maxR) maxR = r;
                     if (c > maxC) maxC = c;
-                } else if (recId === 0x00BD && recLen >= 10) { // MULRK
+                } else if (recId === 0x00BD && recLen >= 10) {
                     const r = wbView.getUint16(dStart, true);
                     const cFirst = wbView.getUint16(dStart + 2, true);
                     const cLast = wbView.getUint16(dStart + recLen - 2, true);
@@ -627,7 +626,7 @@
                         if (c > maxC) maxC = c;
                     }
                     if (r > maxR) maxR = r;
-                } else if (recId === 0x0006 && recLen >= 14) { // FORMULA
+                } else if (recId === 0x0006 && recLen >= 14) {
                     const r = wbView.getUint16(dStart, true);
                     const c = wbView.getUint16(dStart + 2, true);
                     const val = wbView.getFloat64(dStart + 6, true);
@@ -655,14 +654,18 @@
 
         // --- LÓGICA DEL CONSOLIDADOR DEPARTAMENTO -> CIRCUITO ---
         function normalizarNombreDepartamentoRN(rawDepto) {
-            const d = normalizarTexto(rawDepto).replace(/^dpto\.?\s*/i, "").replace(/^departamento\s*/i, "").trim();
+            const d = normalizarTexto(rawDepto)
+                .replace(/^dpto\.?\s*/i, "")
+                .replace(/^departamento\s*/i, "")
+                .replace(/[_-]+/g, " ")
+                .trim();
             if (!d) return null;
             if (d.includes("alsina")) return "Adolfo Alsina";
             if (d.includes("conesa")) return "Conesa";
             if (d.includes("avellaneda")) return "Avellaneda";
             if (d.includes("mahuida")) return "Pichi Mahuida";
             if (d.includes("bariloche")) return "Bariloche";
-            if (d.includes("norquinco")) return "Ñorquincó";
+            if (d.includes("norquinco")) return "Ñorquinco";
             if (d.includes("pilcaniyeu")) return "Pilcaniyeu";
             if (d.includes("san antonio")) return "San Antonio";
             if (d.includes("valcheta")) return "Valcheta";
@@ -1001,7 +1004,6 @@
             try {
                 let totalBloquesGuardados = 0;
 
-                // Si está tildado, guardar también cada departamento individualmente
                 if (guardarIndividual) {
                     for (const circ of circuitos) {
                         const deptos = Object.values(acumuladorDepartamentos[circ] || {});
@@ -1025,7 +1027,6 @@
                     }
                 }
 
-                // Guardar los resultados Generales de cada Circuito
                 for (const circ of circuitos) {
                     const resumen = calcularResumenCircuitoMultiCategoria(circ);
                     if (!resumen) continue;
@@ -1386,7 +1387,7 @@
 
         function normalizarTexto(texto) {
             if (!texto) return "";
-            return texto.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+            return String(texto).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
         }
 
         function normalizarNombreCircuitoRN(rawRegion) {
@@ -1445,8 +1446,11 @@
                     const txt = String(row[c] ?? "").trim();
                     if (!txt) continue;
                     const norm = normalizarTexto(txt);
-                    if (norm.includes("localidad electoral") && c + 1 < row.length && String(row[c + 1] ?? "").trim()) {
-                        return extraerNombreTrasGuion(row[c + 1]);
+                    if (norm.includes("localidad electoral")) {
+                        for (let offset = 1; offset <= 3 && c + offset < row.length; offset++) {
+                            const val = String(row[c + offset] ?? "").trim();
+                            if (val) return extraerNombreTrasGuion(val);
+                        }
                     }
                     const match = txt.match(/[-–—:]\s*([A-Za-zÁÉÍÓÚÜÑáéíóúüñ\s]{2,})$/);
                     if (match && match[1]) {
@@ -1843,6 +1847,14 @@
             }
         }
 
+        function obtenerSiguienteValorEnFila(row, startIdx) {
+            for (let offset = 1; offset <= 3 && startIdx + offset < row.length; offset++) {
+                const v = String(row[startIdx + offset] ?? "").trim();
+                if (v) return { val: v, raw: row[startIdx + offset] };
+            }
+            return null;
+        }
+
         // Extrae estructura de una planilla CNE (desde rows ya parseadas) sin tocar todavía la UI
         function extraerDatosPlanillaCNE(rows, fileName = "Planilla") {
             let anioDetectado = null;
@@ -1881,12 +1893,13 @@
 
                 for (let c = 0; c < row.length; c++) {
                     const cellNorm = normalizarTexto(row[c]);
-                    const nextVal = c + 1 < row.length ? String(row[c + 1] ?? "").trim() : "";
+                    const nextObj = obtenerSiguienteValorEnFila(rows[i], c);
+                    const nextVal = nextObj ? nextObj.val : "";
 
                     if (cellNorm.includes("localidad electoral") && nextVal) {
                         localidadDetectada = extraerNombreTrasGuion(nextVal);
                     }
-                    if ((cellNorm.includes("seccion electoral") || cellNorm === "departamento" || cellNorm === "seccion") && nextVal) {
+                    if ((cellNorm.includes("seccion electoral") || cellNorm === "departamento" || cellNorm === "seccion" || cellNorm.startsWith("seccion:")) && nextVal) {
                         seccionDetectada = extraerNombreTrasGuion(nextVal);
                     }
                     if (cellNorm === "total inscriptos" && nextVal) {
@@ -1896,10 +1909,10 @@
                         const catCargo = mapearHeaderCategoria(nextVal);
                         if (catCargo) categoriaMetaDetectada = catCargo;
                     }
-                    if (cellNorm === "votantes" && nextVal) {
-                        let val = nextVal;
-                        if (typeof rows[i][c + 1] === 'number' && rows[i][c + 1] <= 1) {
-                            val = (rows[i][c + 1] * 100).toFixed(2).replace(".", ",") + "%";
+                    if (cellNorm === "votantes" && nextObj) {
+                        let val = nextObj.val;
+                        if (typeof nextObj.raw === 'number' && nextObj.raw <= 1) {
+                            val = (nextObj.raw * 100).toFixed(2).replace(".", ",") + "%";
                         } else if (!String(val).includes("%")) {
                             val = String(val).replace(".", ",") + "%";
                         } else {
@@ -2011,7 +2024,21 @@
                 });
             }
 
-            const deptoDetectado = normalizarNombreDepartamentoRN(seccionDetectada || localidadDetectada || fileName);
+            // Buscar departamento por prioridad: Sección Electoral -> Localidad -> Nombre de archivo -> Encabezado de filas
+            let deptoDetectado = normalizarNombreDepartamentoRN(seccionDetectada)
+                || normalizarNombreDepartamentoRN(localidadDetectada)
+                || normalizarNombreDepartamentoRN(fileName);
+
+            if (!deptoDetectado) {
+                for (let i = 0; i < Math.min(rows.length, 15); i++) {
+                    const filaUnida = (rows[i] || []).join(" ");
+                    const candidato = normalizarNombreDepartamentoRN(filaUnida);
+                    if (candidato) {
+                        deptoDetectado = candidato;
+                        break;
+                    }
+                }
+            }
 
             return {
                 fileName,
@@ -2043,7 +2070,6 @@
                 const rows = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: "" });
                 return { workbook, rows };
             }
-            // Fallback BIFF8 nativo para .xls de la CNE (JasperReports)
             const biffRows = leerFilasDesdeBIFF8(arrayBuffer);
             if (biffRows && biffRows.length > 0) {
                 return { workbook: null, rows: biffRows };
@@ -2070,7 +2096,6 @@
 
             if (parsedList.length === 0) return;
 
-            // Configurar año y tipo de elección en base al primer archivo
             const p0 = parsedList[0];
             if (p0.anioDetectado) {
                 const selYear = document.getElementById('admin-year');
@@ -2085,7 +2110,6 @@
                 actualizarDivisionTerritorialAdmin();
             }
 
-            // Si son archivos departamentales (o >1 archivo), sumarlos automáticamente al Consolidador de Circuitos
             let deptosCargados = 0;
             for (const item of parsedList) {
                 if (item.deptoDetectado) {
@@ -2110,7 +2134,6 @@
                 document.getElementById('admin-status').innerText =
                     `✅ Se procesaron ${parsedList.length} archivo(s) (${deptosCargados} departamento/s sumado/s automáticamente). Revisá y guardá los Circuitos Generales.`;
             } else {
-                // Archivo individual sin departamento (localidad puntual)
                 aplicarPlanillaIndividualAEditor(p0);
             }
         }
