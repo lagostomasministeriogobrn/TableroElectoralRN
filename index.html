@@ -131,7 +131,7 @@
                 <div class="w-52 h-1.5 bg-black/20 rounded-full overflow-hidden">
                     <div class="h-full bg-white ppt-progress-bar"></div>
                 </div>
-                <button onclick="cerrarDiapositivaBienvenida()" class="text-[11px] uppercase tracking-widest text-white/95 hover:text-white font-bold transition pt-1">
+                <button type="button" onclick="cerrarDiapositivaBienvenida()" class="text-[11px] uppercase tracking-widest text-white/95 hover:text-white font-bold transition pt-1">
                     Ingresar ahora →
                 </button>
             </div>
@@ -503,10 +503,10 @@
                         </div>
 
                         <div class="grid grid-cols-2 gap-2 pt-1">
-                            <button id="btn-daebot-excel" onclick="generarReporteDAEBot('excel')" class="w-full bg-rngreen hover:bg-[#2fb82d] text-white font-extrabold py-2.5 px-3 rounded-lg text-xs shadow-sm transition flex items-center justify-center gap-1.5">
+                            <button type="button" id="btn-daebot-excel" onclick="generarReporteDAEBot('excel')" class="w-full bg-rngreen hover:bg-[#2fb82d] text-white font-extrabold py-2.5 px-3 rounded-lg text-xs shadow-sm transition flex items-center justify-center gap-1.5">
                                 <span>📊 Planilla Excel</span>
                             </button>
-                            <button id="btn-daebot-generate" onclick="generarReporteDAEBot('pdf')" class="w-full bg-rnblue hover:bg-blue-700 text-white font-extrabold py-2.5 px-3 rounded-lg text-xs shadow-sm transition flex items-center justify-center gap-1.5">
+                            <button type="button" id="btn-daebot-generate" onclick="generarReporteDAEBot('pdf')" class="w-full bg-rnblue hover:bg-blue-700 text-white font-extrabold py-2.5 px-3 rounded-lg text-xs shadow-sm transition flex items-center justify-center gap-1.5">
                                 <span>📄 Tabla PDF</span>
                             </button>
                         </div>
@@ -685,6 +685,7 @@
 
         const circuitosProvinciales = [
             "Provincial",
+            "Alto Valle",
             "Alto Valle Centro",
             "Alto Valle Este",
             "Alto Valle Oeste",
@@ -953,6 +954,10 @@
         function coincideDivisionTerritorial(circBDNorm, seleccionNorm) {
             if (!circBDNorm || !seleccionNorm) return false;
             if (circBDNorm === seleccionNorm) return true;
+            const subAltoValle = ["alto valle centro", "alto valle este", "alto valle oeste"];
+            if (seleccionNorm === "alto valle" || subAltoValle.includes(seleccionNorm)) {
+                return circBDNorm === seleccionNorm;
+            }
             return circBDNorm.includes(seleccionNorm) || seleccionNorm.includes(circBDNorm);
         }
 
@@ -1223,6 +1228,7 @@
 
         function obtenerTipoEntidadNormalizado(row) {
             let entidad = row.tipo_entidad ? normalizarTexto(row.tipo_entidad) : "";
+            if (entidad.includes('departamento')) return 'departamento';
             if (entidad.includes('paraje')) return 'paraje';
             if (entidad.includes('fomento') || entidad.includes('comision')) return 'comision';
             return 'municipio';
@@ -1609,16 +1615,30 @@
             let unicasLoc = Object.keys(mapaEntidadesLocales);
             unicasLoc.sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base' }));
 
+            let departamentos = [];
             let municipios = [];
             let comisiones = [];
             let parajes = [];
 
             unicasLoc.forEach(loc => {
                 const tipo = mapaEntidadesLocales[loc];
-                if (tipo === 'comision') comisiones.push(loc);
+                if (tipo === 'departamento') departamentos.push(loc);
+                else if (tipo === 'comision') comisiones.push(loc);
                 else if (tipo === 'paraje') parajes.push(loc);
                 else municipios.push(loc);
             });
+
+            if (departamentos.length > 0) {
+                let groupDep = document.createElement('optgroup');
+                groupDep.label = "--- Departamentos ---";
+                departamentos.forEach(loc => {
+                    let opt = document.createElement('option');
+                    opt.value = loc;
+                    opt.text = loc;
+                    groupDep.appendChild(opt);
+                });
+                selectLoc.appendChild(groupDep);
+            }
 
             if (municipios.length > 0) {
                 let groupMun = document.createElement('optgroup');
