@@ -107,12 +107,91 @@
             
             <div class="bg-blue-50 border border-blue-200 p-5 rounded-lg shadow-sm flex flex-col md:flex-row justify-between items-center gap-4">
                 <div>
-                    <h3 class="text-sm font-bold text-rnblue">⚡ Importación de Excel Consolidado, Planillas CNE, ODS, ODT, PDF, CSV y Capturas</h3>
-                    <p class="text-xs text-slate-600 mt-1">Al subir un archivo, los datos se cargan en vista previa sin guardarse solos: podés editar Año, Localidad, Circuito y revisar cada Categoría antes de guardar.</p>
+                    <h3 class="text-sm font-bold text-rnblue">⚡ Importación Masiva o Individual (Planillas CNE .xls/.xlsx, ODS, ODT, PDF, CSV y Capturas)</h3>
+                    <p class="text-xs text-slate-600 mt-1">Podés seleccionar <strong>varios archivos juntos</strong> (ej. todos los <code>zona_secc_*.xls</code> de los departamentos): si traen Sección Electoral, el sistema los agrupa y suma automáticamente por Circuito y Categoría.</p>
                 </div>
                 <div class="flex flex-col items-end gap-1.5">
-                    <input type="file" id="file-uploader" accept=".png, .jpg, .jpeg, .webp, .csv, .xls, .xlsx, .ods, .odt, .pdf, .json, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/vnd.ms-excel, application/vnd.oasis.opendocument.spreadsheet, application/vnd.oasis.opendocument.text, application/pdf" onchange="handleSmartUpload(event)" class="text-xs text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-rnblue file:text-white hover:file:bg-blue-700 cursor-pointer">
+                    <input type="file" id="file-uploader" multiple accept=".png, .jpg, .jpeg, .webp, .csv, .xls, .xlsx, .ods, .odt, .pdf, .json, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/vnd.ms-excel, application/vnd.oasis.opendocument.spreadsheet, application/vnd.oasis.opendocument.text, application/pdf" onchange="handleSmartUpload(event)" class="text-xs text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-rnblue file:text-white hover:file:bg-blue-700 cursor-pointer">
                     <span id="ocr-progress" class="text-[11px] font-bold text-rnblue hidden"></span>
+                </div>
+            </div>
+
+            <!-- Consolidador de Departamentos -> Circuitos Electorales -->
+            <div class="bg-emerald-50/90 border border-emerald-300 p-5 rounded-lg shadow-sm space-y-4">
+                <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="bg-emerald-600 text-white text-[10px] font-extrabold uppercase px-2 py-0.5 rounded">Consolidador Territorial</span>
+                            <h3 class="text-sm font-bold text-emerald-950">🧮 Suma por Departamento → Resultado General del Circuito</h3>
+                        </div>
+                        <p class="text-xs text-slate-700 mt-1">
+                            Subí varios archivos de departamento juntos o cargalos uno por uno (ej. <strong>Adolfo Alsina</strong> + <strong>Conesa</strong>) para generar el resultado <strong>General del Circuito</strong> (ej. <strong>Valle Inferior</strong>) en todas las categorías detectadas.
+                        </p>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" onclick="reconstruirCircuitosDesdeNube()" class="bg-white hover:bg-emerald-100 text-emerald-900 border border-emerald-300 font-bold px-3 py-1.5 rounded text-xs transition shadow-sm">
+                            🔄 Reconstruir desde Dptos. en Supabase
+                        </button>
+                        <button type="button" onclick="limpiarAcumuladorDepartamentos()" class="bg-white hover:bg-red-50 text-red-700 border border-red-200 font-semibold px-3 py-1.5 rounded text-xs transition">
+                            Limpiar Acumulador
+                        </button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end bg-white p-3.5 rounded border border-emerald-200">
+                    <div class="md:col-span-4">
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">1. Departamento (carga manual o unitaria)</label>
+                        <select id="depto-sumador-select" onchange="onDeptoSumadorChange()" class="w-full bg-slate-50 border border-slate-300 rounded px-2.5 py-2 text-xs font-bold text-slate-800">
+                            <option value="Adolfo Alsina">Adolfo Alsina (→ Valle Inferior)</option>
+                            <option value="Conesa">Conesa (→ Valle Inferior)</option>
+                            <option value="Avellaneda">Avellaneda (→ Valle Medio)</option>
+                            <option value="Pichi Mahuida">Pichi Mahuida (→ Valle Medio)</option>
+                            <option value="Bariloche">Bariloche (→ Circuito Andino)</option>
+                            <option value="Ñorquincó">Ñorquincó (→ Circuito Andino)</option>
+                            <option value="San Antonio">San Antonio (→ Circuito Atlántico)</option>
+                            <option value="Valcheta">Valcheta (→ Línea Sur)</option>
+                            <option value="Nueve de Julio">Nueve de Julio (→ Línea Sur)</option>
+                            <option value="Veinticinco de Mayo">Veinticinco de Mayo (→ Línea Sur)</option>
+                            <option value="Pilcaniyeu">Pilcaniyeu (→ Línea Sur)</option>
+                            <option value="El Cuy">El Cuy (→ Línea Sur)</option>
+                            <option value="General Roca">General Roca (→ Alto Valle)</option>
+                        </select>
+                    </div>
+
+                    <div class="md:col-span-4">
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">2. Circuito General destino</label>
+                        <select id="depto-circuito-destino" class="w-full bg-slate-50 border border-slate-300 rounded px-2.5 py-2 text-xs font-bold text-rnblue">
+                            <option value="Valle Inferior">Valle Inferior</option>
+                            <option value="Valle Medio">Valle Medio</option>
+                            <option value="Circuito Andino">Circuito Andino</option>
+                            <option value="Circuito Atlántico">Circuito Atlántico</option>
+                            <option value="Línea Sur">Línea Sur</option>
+                            <option value="Alto Valle Centro">Alto Valle Centro</option>
+                            <option value="Alto Valle Este">Alto Valle Este</option>
+                            <option value="Alto Valle Oeste">Alto Valle Oeste</option>
+                        </select>
+                    </div>
+
+                    <div class="md:col-span-4 flex flex-col gap-1.5">
+                        <label class="inline-flex items-center gap-1.5 text-[11px] text-slate-600 cursor-pointer">
+                            <input type="checkbox" id="chk-guardar-depto-individual" checked class="rounded text-emerald-600">
+                            Guardar también cada Dpto. individual en Supabase
+                        </label>
+                        <button type="button" onclick="agregarDepartamentoAlCircuito()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2 rounded text-xs transition shadow">
+                            ➕ Sumar Vista Actual a este Dpto.
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Resumen de circuitos acumulados -->
+                <div id="circuitos-acumulados-container" class="hidden space-y-3 pt-1">
+                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+                        <span class="text-xs font-bold uppercase tracking-wider text-emerald-900">Circuitos Generales Calculados (Todas las categorías listas):</span>
+                        <button id="btn-guardar-todos-circuitos" type="button" onclick="guardarTodosLosCircuitosCalculados()" class="bg-rnblue hover:bg-blue-700 text-white font-bold px-4 py-2 rounded text-xs transition shadow">
+                            ☁️ Guardar Todos los Circuitos Generales
+                        </button>
+                    </div>
+                    <div id="circuitos-cards-grid" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
                 </div>
             </div>
 
@@ -179,6 +258,7 @@
                         <label class="block text-xs font-semibold text-slate-600 mb-1">Tipo de Entidad</label>
                         <select id="admin-entity-type" class="w-full bg-slate-50 border border-slate-200 rounded px-2 py-2 text-xs font-semibold text-rnblue">
                             <option value="Municipio" selected>Municipio</option>
+                            <option value="Departamento">Departamento</option>
                             <option value="Comision de Fomento">Comisión de Fomento</option>
                             <option value="Paraje Rural">Paraje Rural</option>
                         </select>
@@ -215,33 +295,10 @@
                 </div>
 
                 <div>
-                    <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2 mb-3">
-                        <div class="flex flex-wrap items-center gap-2.5">
-                            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Listas Oficiales, Votos y Porcentajes</h3>
-                            <div class="inline-flex rounded-lg border border-slate-300 bg-slate-100 p-0.5 text-[11px] font-bold">
-                                <button type="button" id="btn-mode-votos" onclick="cambiarModoCargaListas('votos')" class="px-2.5 py-1 rounded-md bg-white text-rnblue shadow-xs transition">
-                                    Votos (Enteros)
-                                </button>
-                                <button type="button" id="btn-mode-porcentajes" onclick="cambiarModoCargaListas('porcentajes')" class="px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition">
-                                    Porcentajes (%)
-                                </button>
-                            </div>
-                        </div>
-                        <button type="button" onclick="addNewPartyRow()" class="bg-rnblue hover:bg-blue-700 text-white font-semibold px-3 py-1 rounded text-xs transition self-start sm:self-auto">+ Agregar Fila Manual</button>
+                    <div class="flex justify-between items-center mb-3">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Listas Oficiales, Votos y Porcentajes</h3>
+                        <button type="button" onclick="addNewPartyRow()" class="bg-rnblue hover:bg-blue-700 text-white font-semibold px-3 py-1 rounded text-xs transition">+ Agregar Fila Manual</button>
                     </div>
-
-                    <div id="decimal-detect-banner" class="hidden mb-3 bg-amber-50 border border-amber-300 rounded-lg px-3 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-amber-900">
-                        <span>💡 Detectamos valores decimales (ej. <strong>56,16</strong>). Si los datos están en porcentajes, activá el modo porcentual para guardarlos con exactitud.</span>
-                        <button type="button" onclick="cambiarModoCargaListas('porcentajes')" class="bg-amber-600 hover:bg-amber-700 text-white font-bold px-3 py-1 rounded text-[11px] flex-shrink-0 transition">
-                            Usar Modo Porcentajes (%)
-                        </button>
-                    </div>
-
-                    <div id="parties-mode-summary" class="mb-2.5 px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200/80 flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-slate-600">
-                        <span id="parties-mode-hint">Ingresá la cantidad de votos enteros por lista.</span>
-                        <span id="parties-mode-total" class="font-extrabold text-slate-800">Total afirmativos: 0</span>
-                    </div>
-
                     <div id="admin-parties-container" class="space-y-3"></div>
                 </div>
 
@@ -269,150 +326,38 @@
 
         let importacionEnMemoria = null;
         let categoriaEnEdicion = null;
-        let modoCargaListas = 'votos'; // 'votos' | 'porcentajes'
-
-        function parsearDecimalFlexible(val) {
-            if (typeof val === 'number') return isNaN(val) ? 0 : val;
-            const limpio = String(val || "").replace(/%/g, "").replace(/\s+/g, "").replace(",", ".").trim();
-            const num = parseFloat(limpio);
-            return isNaN(num) ? 0 : num;
-        }
-
-        function formatearPorcentajeInput(num) {
-            const val = Number(num) || 0;
-            return val.toFixed(2).replace(".", ",");
-        }
-
-        function obtenerColorAutomaticoAdmin(nombre, fallback = "#0063BE") {
-            const n = normalizarTexto(nombre);
-            if (n.includes("juntos somos rio negro") || n.includes("juntos defendemos rio negro") || n === "jsrn" || n === "jdrn") return "#39C937";
-            if (n.includes("fuerza patria") || n.includes("frente de todos") || n.includes("union por la patria") || n.includes("para la victoria") || n.includes("justicialista")) return "#0EA5E9";
-            if (n.includes("primero rio negro")) return "#F97316";
-            if (n.includes("propuesta republicana") || /\bpro\b/.test(n) || n.includes("cambiemos") || n.includes("juntos por el cambio")) return "#EAB308";
-            if (n.includes("izquierda") || n.includes("socialismo") || /\bfit\b/.test(n) || /\bmas\b/.test(n)) return "#EF4444";
-            if (n.includes("libertad avanza") || /\blla\b/.test(n)) return "#7C3AED";
-            return fallback;
-        }
-
-        function cambiarModoCargaListas(nuevoModo, opciones = {}) {
-            const { omitirConversion = false } = opciones;
-            const modoAnterior = modoCargaListas;
-            modoCargaListas = nuevoModo === 'porcentajes' ? 'porcentajes' : 'votos';
-
-            const btnVotos = document.getElementById('btn-mode-votos');
-            const btnPct = document.getElementById('btn-mode-porcentajes');
-            const bannerDec = document.getElementById('decimal-detect-banner');
-            if (bannerDec) bannerDec.classList.add('hidden');
-
-            if (btnVotos && btnPct) {
-                if (modoCargaListas === 'porcentajes') {
-                    btnPct.className = "px-2.5 py-1 rounded-md bg-rnblue text-white shadow-xs transition";
-                    btnVotos.className = "px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition";
-                } else {
-                    btnVotos.className = "px-2.5 py-1 rounded-md bg-white text-rnblue shadow-xs transition";
-                    btnPct.className = "px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition";
-                }
-            }
-
-            document.querySelectorAll('.party-row').forEach(row => {
-                const input = row.querySelector('.party-votes');
-                const suffix = row.querySelector('.party-unit-suffix');
-                if (!input) return;
-                const valActual = parsearDecimalFlexible(input.value);
-
-                if (modoCargaListas === 'porcentajes') {
-                    if (suffix) suffix.classList.remove('hidden');
-                    input.placeholder = "0,00";
-                    if (!omitirConversion && modoAnterior === 'votos' && valActual > 100) {
-                        input.value = formatearPorcentajeInput(valActual / 100);
-                    } else if (valActual > 0) {
-                        input.value = formatearPorcentajeInput(valActual);
-                    } else {
-                        input.value = "0,00";
-                    }
-                } else {
-                    if (suffix) suffix.classList.add('hidden');
-                    input.placeholder = "0";
-                    if (!omitirConversion && modoAnterior === 'porcentajes') {
-                        input.value = String(Math.round(valActual));
-                    } else {
-                        input.value = String(Math.round(valActual));
-                    }
-                }
-            });
-
-            actualizarResumenCargaListas();
-        }
-
-        function onPartyValueInput(inputEl) {
-            const raw = String(inputEl.value || "");
-            if (modoCargaListas === 'votos' && (raw.includes(',') || raw.includes('.'))) {
-                const bannerDec = document.getElementById('decimal-detect-banner');
-                if (bannerDec) bannerDec.classList.remove('hidden');
-            }
-            actualizarResumenCargaListas();
-        }
-
-        function actualizarResumenCargaListas() {
-            const hintEl = document.getElementById('parties-mode-hint');
-            const totalEl = document.getElementById('parties-mode-total');
-            const rows = Array.from(document.querySelectorAll('.party-row'));
-
-            if (modoCargaListas === 'porcentajes') {
-                let sumaPct = 0;
-                rows.forEach(row => {
-                    const inp = row.querySelector('.party-votes');
-                    const badge = row.querySelector('.party-live-pct');
-                    const v = parsearDecimalFlexible(inp ? inp.value : 0);
-                    sumaPct += v;
-                    if (badge) {
-                        badge.innerText = `${v.toFixed(2).replace('.', ',')}%`;
-                    }
-                });
-
-                if (hintEl) {
-                    hintEl.innerText = "Ingresá los porcentajes directos de cada lista (ej: 56,16 y 31,03).";
-                }
-                if (totalEl) {
-                    const restante = 100 - sumaPct;
-                    if (sumaPct > 100.05) {
-                        totalEl.className = "font-extrabold text-red-600";
-                        totalEl.innerText = `Suma cargada: ${sumaPct.toFixed(2).replace('.', ',')}% (excede 100%)`;
-                    } else if (sumaPct > 0 && restante > 0.05) {
-                        totalEl.className = "font-extrabold text-rnblue";
-                        totalEl.innerText = `Suma cargada: ${sumaPct.toFixed(2).replace('.', ',')}% · Sin asignar: ${restante.toFixed(2).replace('.', ',')}%`;
-                    } else {
-                        totalEl.className = "font-extrabold text-green-700";
-                        totalEl.innerText = `Suma cargada: ${sumaPct.toFixed(2).replace('.', ',')}%`;
-                    }
-                }
-            } else {
-                let totalVotos = 0;
-                const valores = rows.map(row => {
-                    const inp = row.querySelector('.party-votes');
-                    const v = Math.round(parsearDecimalFlexible(inp ? inp.value : 0));
-                    totalVotos += v;
-                    return { row, v };
-                });
-
-                valores.forEach(({ row, v }) => {
-                    const badge = row.querySelector('.party-live-pct');
-                    if (badge) {
-                        const pct = totalVotos > 0 ? ((v / totalVotos) * 100).toFixed(2).replace('.', ',') : "0,00";
-                        badge.innerText = `${pct}%`;
-                    }
-                });
-
-                if (hintEl) {
-                    hintEl.innerText = "Ingresá la cantidad de votos enteros por lista.";
-                }
-                if (totalEl) {
-                    totalEl.className = "font-extrabold text-slate-800";
-                    totalEl.innerText = `Total afirmativos: ${totalVotos.toLocaleString('es-AR')}`;
-                }
-            }
-        }
         let pdfJsPromise = null;
+
+        // Acumulador multi-categoría por Circuito y Departamento:
+        // { [circuito]: { [depto]: { depto, circuito, mesasEsc, mesasTot, inscriptos, partPct, categorias: { [catCode]: { code, label, blanco, nulos, parties } } } } }
+        let acumuladorDepartamentos = {};
+
+        const MAPA_DEPTO_A_CIRCUITO_RN = {
+            "Adolfo Alsina": "Valle Inferior",
+            "Conesa": "Valle Inferior",
+            "Avellaneda": "Valle Medio",
+            "Pichi Mahuida": "Valle Medio",
+            "Bariloche": "Circuito Andino",
+            "Ñorquincó": "Circuito Andino",
+            "San Antonio": "Circuito Atlántico",
+            "Valcheta": "Línea Sur",
+            "Nueve de Julio": "Línea Sur",
+            "Veinticinco de Mayo": "Línea Sur",
+            "Pilcaniyeu": "Línea Sur",
+            "El Cuy": "Línea Sur",
+            "General Roca": "Alto Valle Centro"
+        };
+
+        const DEPTOS_ESPERADOS_POR_CIRCUITO = {
+            "Valle Inferior": ["Adolfo Alsina", "Conesa"],
+            "Valle Medio": ["Avellaneda", "Pichi Mahuida"],
+            "Circuito Andino": ["Bariloche", "Ñorquincó"],
+            "Circuito Atlántico": ["San Antonio"],
+            "Línea Sur": ["Valcheta", "Nueve de Julio", "Veinticinco de Mayo", "Pilcaniyeu", "El Cuy"],
+            "Alto Valle Centro": ["General Roca"],
+            "Alto Valle Este": ["General Roca"],
+            "Alto Valle Oeste": ["General Roca"]
+        };
 
         function desbloquearPanel() {
             document.getElementById('login-overlay').classList.add('hidden');
@@ -422,6 +367,7 @@
             actualizarTiposEleccionAdmin();
             actualizarOpcionesCategoriaAdmin();
             actualizarDivisionTerritorialAdmin();
+            onDeptoSumadorChange();
             loadAdminData();
         }
 
@@ -485,23 +431,6 @@
             "Valle Inferior"
         ];
 
-        const departamentosRioNegro = [
-            "Provincial",
-            "Adolfo Alsina",
-            "Avellaneda",
-            "Bariloche",
-            "Conesa",
-            "El Cuy",
-            "General Roca",
-            "Ñorquincó",
-            "Nueve de Julio",
-            "Pichi Mahuida",
-            "Pilcaniyeu",
-            "San Antonio",
-            "Valcheta",
-            "Veinticinco de Mayo"
-        ];
-
         const MAPA_LOCALIDAD_CIRCUITO_RN = {
             "viedma": "Valle Inferior",
             "guardia mitre": "Valle Inferior",
@@ -551,6 +480,645 @@
             "contradmirante cordero": "Alto Valle Oeste",
             "contralmirante cordero": "Alto Valle Oeste"
         };
+
+        // --- LECTOR BINARIO BIFF8 NATIVO PARA PLANILLAS .XLS DE LA CNE ---
+        function decodeRKValue(rk) {
+            const fX100 = rk & 1;
+            const fInt = rk & 2;
+            let val = 0;
+            if (fInt) {
+                val = (rk >> 2);
+            } else {
+                const buf = new ArrayBuffer(8);
+                const view = new DataView(buf);
+                view.setUint32(0, 0, true);
+                view.setUint32(4, rk & 0xFFFFFFFC, true);
+                val = view.getFloat64(0, true);
+            }
+            return fX100 ? val / 100 : val;
+        }
+
+        function leerFilasDesdeBIFF8(arrayBuffer) {
+            const bytes = new Uint8Array(arrayBuffer);
+            if (bytes.length < 512) return null;
+            // Verificar firma OLE Compound Document (D0 CF 11 E0)
+            if (bytes[0] !== 0xD0 || bytes[1] !== 0xCF || bytes[2] !== 0x11 || bytes[3] !== 0xE0) {
+                return null;
+            }
+
+            const view = new DataView(arrayBuffer);
+            const sectorShift = view.getUint16(0x1E, true);
+            const sectorSize = 1 << sectorShift;
+            const firstDirSec = view.getUint32(0x30, true);
+
+            let wbStartSec = -1;
+            let wbSize = 0;
+            let dirPos = (firstDirSec + 1) * sectorSize;
+
+            while (dirPos + 128 <= bytes.length) {
+                const nameLen = view.getUint16(dirPos + 0x40, true);
+                if (nameLen > 0 && nameLen <= 64) {
+                    let name = "";
+                    for (let k = 0; k < nameLen - 2; k += 2) {
+                        name += String.fromCharCode(view.getUint16(dirPos + k, true));
+                    }
+                    const etype = bytes[dirPos + 0x42];
+                    if (etype === 2 && (name === "Workbook" || name === "Book")) {
+                        wbStartSec = view.getUint32(dirPos + 0x74, true);
+                        wbSize = view.getUint32(dirPos + 0x78, true);
+                        break;
+                    }
+                }
+                dirPos += 128;
+            }
+
+            if (wbStartSec < 0) return null;
+
+            const startOffset = (wbStartSec + 1) * sectorSize;
+            const endOffset = Math.min(bytes.length, startOffset + Math.max(wbSize + 512, 4096));
+            const wb = bytes.slice(startOffset, endOffset);
+            const wbView = new DataView(wb.buffer, wb.byteOffset, wb.byteLength);
+
+            const sst = [];
+            const cells = new Map();
+            let maxR = 0;
+            let maxC = 0;
+
+            let pos = 0;
+            while (pos + 4 <= wb.length) {
+                const recId = wbView.getUint16(pos, true);
+                const recLen = wbView.getUint16(pos + 2, true);
+                if (recId === 0x0000 && recLen === 0) break;
+                if (pos + 4 + recLen > wb.length) break;
+
+                const dStart = pos + 4;
+                pos += 4 + recLen;
+
+                if (recId === 0x00FC) { // SST
+                    const cstUnique = wbView.getUint32(dStart + 4, true);
+                    let p = dStart + 8;
+                    const dEnd = dStart + recLen;
+                    for (let sIdx = 0; sIdx < cstUnique && p + 3 <= dEnd; sIdx++) {
+                        const cch = wbView.getUint16(p, true);
+                        const flags = wb[p + 2];
+                        p += 3;
+                        const crun = (flags & 0x08) ? wbView.getUint16(p, true) : 0;
+                        if (flags & 0x08) p += 2;
+                        const cbExtRst = (flags & 0x04) ? wbView.getUint32(p, true) : 0;
+                        if (flags & 0x04) p += 4;
+
+                        let str = "";
+                        if (flags & 0x01) {
+                            for (let c = 0; c < cch && p + 2 <= dEnd; c++, p += 2) {
+                                str += String.fromCharCode(wbView.getUint16(p, true));
+                            }
+                        } else {
+                            for (let c = 0; c < cch && p < dEnd; c++, p++) {
+                                str += String.fromCharCode(wb[p]);
+                            }
+                        }
+                        p += crun * 4 + cbExtRst;
+                        sst.push(str);
+                    }
+                } else if (recId === 0x00FD && recLen >= 10) { // LABELSST
+                    const r = wbView.getUint16(dStart, true);
+                    const c = wbView.getUint16(dStart + 2, true);
+                    const isst = wbView.getUint32(dStart + 6, true);
+                    cells.set(`${r},${c}`, sst[isst] ?? "");
+                    if (r > maxR) maxR = r;
+                    if (c > maxC) maxC = c;
+                } else if (recId === 0x0204 && recLen >= 8) { // LABEL
+                    const r = wbView.getUint16(dStart, true);
+                    const c = wbView.getUint16(dStart + 2, true);
+                    const slen = wbView.getUint16(dStart + 6, true);
+                    let str = "";
+                    for (let k = 0; k < slen && dStart + 8 + k < dStart + recLen; k++) {
+                        str += String.fromCharCode(wb[dStart + 8 + k]);
+                    }
+                    cells.set(`${r},${c}`, str);
+                    if (r > maxR) maxR = r;
+                    if (c > maxC) maxC = c;
+                } else if (recId === 0x0203 && recLen >= 14) { // NUMBER
+                    const r = wbView.getUint16(dStart, true);
+                    const c = wbView.getUint16(dStart + 2, true);
+                    const val = wbView.getFloat64(dStart + 6, true);
+                    cells.set(`${r},${c}`, val);
+                    if (r > maxR) maxR = r;
+                    if (c > maxC) maxC = c;
+                } else if (recId === 0x027E && recLen >= 10) { // RK
+                    const r = wbView.getUint16(dStart, true);
+                    const c = wbView.getUint16(dStart + 2, true);
+                    const rk = wbView.getUint32(dStart + 6, true);
+                    cells.set(`${r},${c}`, decodeRKValue(rk));
+                    if (r > maxR) maxR = r;
+                    if (c > maxC) maxC = c;
+                } else if (recId === 0x00BD && recLen >= 10) { // MULRK
+                    const r = wbView.getUint16(dStart, true);
+                    const cFirst = wbView.getUint16(dStart + 2, true);
+                    const cLast = wbView.getUint16(dStart + recLen - 2, true);
+                    let p = dStart + 4;
+                    for (let c = cFirst; c <= cLast && p + 6 <= dStart + recLen - 2; c++, p += 6) {
+                        const rk = wbView.getUint32(p + 2, true);
+                        cells.set(`${r},${c}`, decodeRKValue(rk));
+                        if (c > maxC) maxC = c;
+                    }
+                    if (r > maxR) maxR = r;
+                } else if (recId === 0x0006 && recLen >= 14) { // FORMULA
+                    const r = wbView.getUint16(dStart, true);
+                    const c = wbView.getUint16(dStart + 2, true);
+                    const val = wbView.getFloat64(dStart + 6, true);
+                    if (!isNaN(val)) {
+                        cells.set(`${r},${c}`, val);
+                        if (r > maxR) maxR = r;
+                        if (c > maxC) maxC = c;
+                    }
+                }
+            }
+
+            if (cells.size === 0) return null;
+
+            const rows = [];
+            for (let r = 0; r <= maxR; r++) {
+                const row = [];
+                for (let c = 0; c <= maxC; c++) {
+                    row.push(cells.has(`${r},${c}`) ? cells.get(`${r},${c}`) : "");
+                }
+                rows.push(row);
+            }
+            return rows;
+        }
+        // --- FIN LECTOR BIFF8 ---
+
+        // --- LÓGICA DEL CONSOLIDADOR DEPARTAMENTO -> CIRCUITO ---
+        function normalizarNombreDepartamentoRN(rawDepto) {
+            const d = normalizarTexto(rawDepto).replace(/^dpto\.?\s*/i, "").replace(/^departamento\s*/i, "").trim();
+            if (!d) return null;
+            if (d.includes("alsina")) return "Adolfo Alsina";
+            if (d.includes("conesa")) return "Conesa";
+            if (d.includes("avellaneda")) return "Avellaneda";
+            if (d.includes("mahuida")) return "Pichi Mahuida";
+            if (d.includes("bariloche")) return "Bariloche";
+            if (d.includes("norquinco")) return "Ñorquincó";
+            if (d.includes("san antonio")) return "San Antonio";
+            if (d.includes("valcheta")) return "Valcheta";
+            if (d.includes("nueve de julio") || d.includes("9 de julio")) return "Nueve de Julio";
+            if (d.includes("veinticinco de mayo") || d.includes("25 de mayo")) return "Veinticinco de Mayo";
+            if (d.includes("pilcaniyeu")) return "Pilcaniyeu";
+            if (d.includes("el cuy") || d === "cuy") return "El Cuy";
+            if (d.includes("general roca") || d === "roca") return "General Roca";
+            return null;
+        }
+
+        function onDeptoSumadorChange() {
+            const depto = document.getElementById('depto-sumador-select').value;
+            const circuitoSugerido = MAPA_DEPTO_A_CIRCUITO_RN[depto] || "Valle Inferior";
+            document.getElementById('depto-circuito-destino').value = circuitoSugerido;
+        }
+
+        function parsearMesasPar(mesasStr) {
+            const parts = String(mesasStr || "0 / 0").split("/");
+            const esc = parseInt(String(parts[0] || "0").replace(/[^\d]/g, ""), 10) || 0;
+            const tot = parts.length > 1 ? (parseInt(String(parts[1] || "0").replace(/[^\d]/g, ""), 10) || esc) : esc;
+            return { esc, tot };
+        }
+
+        function parsearPorcentajeFloat(partStr) {
+            const num = parseFloat(String(partStr || "0").replace("%", "").replace(",", ".").trim());
+            return isNaN(num) ? 0 : num;
+        }
+
+        function guardarDepartamentoEnAcumulador({ depto, circuito, mesasEsc, mesasTot, inscriptos = 0, partPct = 0, categoriasMap }) {
+            if (!acumuladorDepartamentos[circuito]) {
+                acumuladorDepartamentos[circuito] = {};
+            }
+            acumuladorDepartamentos[circuito][depto] = {
+                depto,
+                circuito,
+                mesasEsc,
+                mesasTot,
+                inscriptos,
+                partPct,
+                categorias: JSON.parse(JSON.stringify(categoriasMap))
+            };
+        }
+
+        async function agregarDepartamentoAlCircuito() {
+            const depto = document.getElementById('depto-sumador-select').value;
+            const circuito = document.getElementById('depto-circuito-destino').value;
+            const guardarIndividual = document.getElementById('chk-guardar-depto-individual').checked;
+
+            const mesasRaw = document.getElementById('admin-mesas').value.trim();
+            const partRaw = document.getElementById('admin-participacion').value.trim();
+            const { esc, tot } = parsearMesasPar(mesasRaw);
+            const partPct = parsearPorcentajeFloat(partRaw);
+
+            let categoriasMap = {};
+            if (importacionEnMemoria && Object.keys(importacionEnMemoria.categorias).length > 0) {
+                guardarCambiosDeCategoriaEnMemoria();
+                categoriasMap = importacionEnMemoria.categorias;
+            } else {
+                const { parties, blanco, nulos } = leerFilasActualesDelDOM();
+                if (!parties || parties.length === 0) {
+                    alert("⚠️ Primero cargá o importá los datos del departamento en la tabla de abajo.");
+                    return;
+                }
+                const catCode = normalizarCodigoCategoriaAdmin(document.getElementById('admin-election-type').value);
+                const catLabel = document.getElementById('admin-election-type').selectedOptions?.[0]?.text || catCode;
+                categoriasMap[catCode] = { code: catCode, label: catLabel, parties, blanco, nulos };
+            }
+
+            guardarDepartamentoEnAcumulador({
+                depto,
+                circuito,
+                mesasEsc: esc,
+                mesasTot: tot,
+                inscriptos: 0,
+                partPct,
+                categoriasMap
+            });
+
+            if (guardarIndividual) {
+                const anio = parseInt(document.getElementById('admin-year').value);
+                const tipoEleccion = document.getElementById('admin-election-kind').value;
+                try {
+                    for (const bloque of Object.values(categoriasMap)) {
+                        await guardarBloqueCategoriaEnSupabase({
+                            anio,
+                            tipoEleccion,
+                            localidad: `Dpto. ${depto}`,
+                            tipoEntidad: "Departamento",
+                            circuito_id: circuito,
+                            categoria: bloque.code,
+                            mesas: mesasRaw || `${esc} / ${tot}`,
+                            participacion: partRaw || "0,00%",
+                            blanco: bloque.blanco,
+                            nulos: bloque.nulos,
+                            parties: bloque.parties
+                        });
+                    }
+                } catch (err) {
+                    alert("⚠️ Se sumó en memoria, pero falló al guardar el Dpto. individual en Supabase: " + err.message);
+                }
+            }
+
+            renderCircuitosAcumulados();
+            const totalDeptosEnCircuito = Object.keys(acumuladorDepartamentos[circuito]).length;
+            document.getElementById('admin-status').innerText =
+                `✓ Dpto. ${depto} sumado a "${circuito}" (${totalDeptosEnCircuito} dpto/s acumulado/s).`;
+        }
+
+        function calcularResumenCircuitoMultiCategoria(circuito) {
+            const deptosObj = acumuladorDepartamentos[circuito] || {};
+            const listaDeptos = Object.values(deptosObj);
+            if (listaDeptos.length === 0) return null;
+
+            let totalMesasEsc = 0;
+            let totalMesasTot = 0;
+            let totalInscriptos = 0;
+            let sumaVotantesRef = 0;
+            let sumaElectoresEstimados = 0;
+
+            const categoriasAcum = {};
+
+            listaDeptos.forEach(d => {
+                totalMesasEsc += d.mesasEsc || 0;
+                totalMesasTot += d.mesasTot || 0;
+                totalInscriptos += d.inscriptos || 0;
+
+                const cats = Object.values(d.categorias || {});
+                let votantesDeptoRef = 0;
+
+                cats.forEach((cat, idx) => {
+                    if (!categoriasAcum[cat.code]) {
+                        categoriasAcum[cat.code] = {
+                            code: cat.code,
+                            label: cat.label || cat.code,
+                            blanco: 0,
+                            nulos: 0,
+                            mapaListas: {}
+                        };
+                    }
+                    const targetCat = categoriasAcum[cat.code];
+                    targetCat.blanco += (cat.blanco || 0);
+                    targetCat.nulos += (cat.nulos || 0);
+
+                    let totalCatDepto = (cat.blanco || 0) + (cat.nulos || 0);
+                    (cat.parties || []).forEach(p => {
+                        totalCatDepto += (p.votos || 0);
+                        const key = p.lista_id > 0 ? `ID_${p.lista_id}` : `NOM_${normalizarTexto(p.nombre_lista)}`;
+                        if (!targetCat.mapaListas[key]) {
+                            targetCat.mapaListas[key] = {
+                                lista_id: p.lista_id,
+                                nombre_lista: p.nombre_lista,
+                                votos: 0
+                            };
+                        }
+                        targetCat.mapaListas[key].votos += (p.votos || 0);
+                    });
+
+                    if (idx === 0) {
+                        votantesDeptoRef = totalCatDepto;
+                    }
+                });
+
+                sumaVotantesRef += votantesDeptoRef;
+                if (d.inscriptos > 0) {
+                    sumaElectoresEstimados += d.inscriptos;
+                } else if (d.partPct > 0 && votantesDeptoRef > 0) {
+                    sumaElectoresEstimados += votantesDeptoRef / (d.partPct / 100);
+                }
+            });
+
+            const partCalculada = sumaElectoresEstimados > 0
+                ? ((sumaVotantesRef / sumaElectoresEstimados) * 100).toFixed(2).replace(".", ",") + "%"
+                : "0,00%";
+
+            const categoriasListas = {};
+            Object.entries(categoriasAcum).forEach(([code, cObj]) => {
+                categoriasListas[code] = {
+                    code: cObj.code,
+                    label: cObj.label,
+                    blanco: cObj.blanco,
+                    nulos: cObj.nulos,
+                    parties: Object.values(cObj.mapaListas).sort((a, b) => b.votos - a.votos)
+                };
+            });
+
+            return {
+                circuito,
+                deptos: listaDeptos.map(d => d.depto),
+                mesas: `${totalMesasEsc} / ${totalMesasTot}`,
+                participacion: partCalculada,
+                categorias: categoriasListas
+            };
+        }
+
+        function renderCircuitosAcumulados() {
+            const container = document.getElementById('circuitos-acumulados-container');
+            const grid = document.getElementById('circuitos-cards-grid');
+            grid.innerHTML = "";
+
+            const circuitosConDatos = Object.keys(acumuladorDepartamentos).filter(c => Object.keys(acumuladorDepartamentos[c]).length > 0);
+            if (circuitosConDatos.length === 0) {
+                container.classList.add('hidden');
+                return;
+            }
+
+            container.classList.remove('hidden');
+            circuitosConDatos.forEach(circ => {
+                const resumen = calcularResumenCircuitoMultiCategoria(circ);
+                if (!resumen) return;
+
+                const esperados = DEPTOS_ESPERADOS_POR_CIRCUITO[circ] || [];
+                const faltantes = esperados.filter(e => !resumen.deptos.includes(e));
+                const codigosCat = Object.keys(resumen.categorias);
+                const catPreview = resumen.categorias[codigosCat[0]];
+
+                const card = document.createElement('div');
+                card.className = "bg-white border border-emerald-300 rounded-lg p-3.5 shadow-sm space-y-2.5";
+                card.innerHTML = `
+                    <div class="flex justify-between items-start gap-2 border-b border-slate-100 pb-2">
+                        <div>
+                            <h4 class="text-sm font-extrabold text-rnblue">${circ} (General)</h4>
+                            <p class="text-[11px] font-semibold text-emerald-700">
+                                ✅ Sumados: ${resumen.deptos.join(" + ")}
+                            </p>
+                            <p class="text-[10px] font-bold text-slate-500">
+                                📊 Categorías sumadas: ${codigosCat.join(", ")} (${codigosCat.length})
+                            </p>
+                            ${faltantes.length > 0 ? `<p class="text-[10px] text-amber-600">⏳ Faltan en este circuito: ${faltantes.join(", ")}</p>` : `<p class="text-[10px] text-emerald-600 font-bold">★ Circuito completo</p>`}
+                        </div>
+                        <div class="text-right">
+                            <span class="bg-slate-100 text-slate-700 text-[10px] font-bold px-2 py-0.5 rounded block">
+                                Mesas: ${resumen.mesas}
+                            </span>
+                            <span class="text-[10px] font-bold text-rnblue mt-1 block">
+                                Part: ${resumen.participacion}
+                            </span>
+                        </div>
+                    </div>
+                    ${catPreview ? `
+                    <div class="text-[11px] text-slate-600 space-y-1 max-h-32 overflow-y-auto">
+                        <div class="text-[10px] font-bold uppercase text-slate-400">Vista rápida (${catPreview.code}):</div>
+                        ${catPreview.parties.map(p => `
+                            <div class="flex justify-between">
+                                <span class="truncate pr-2 font-medium">${p.nombre_lista}</span>
+                                <span class="font-bold text-slate-800">${p.votos.toLocaleString('es-AR')}</span>
+                            </div>
+                        `).join("")}
+                        <div class="flex justify-between text-[10px] text-slate-400 pt-1 border-t">
+                            <span>Blanco: ${catPreview.blanco.toLocaleString('es-AR')} | Nulos: ${catPreview.nulos.toLocaleString('es-AR')}</span>
+                        </div>
+                    </div>` : ""}
+                    <div class="flex gap-2 pt-1">
+                        <button type="button" onclick="cargarCircuitoCalculadoEnEditor('${circ}')" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-1.5 px-2 rounded text-[11px] transition">
+                            👁️ Revisar Categorías
+                        </button>
+                        <button type="button" onclick="guardarCircuitoCalculadoEnSupabase('${circ}')" class="flex-1 bg-rngreen hover:bg-green-600 text-white font-bold py-1.5 px-2 rounded text-[11px] transition shadow-sm">
+                            ☁️ Guardar Circuito (${codigosCat.length} cat.)
+                        </button>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        function cargarCircuitoCalculadoEnEditor(circuito) {
+            const resumen = calcularResumenCircuitoMultiCategoria(circuito);
+            if (!resumen) return;
+
+            const codigos = Object.keys(resumen.categorias);
+            if (codigos.length === 0) return;
+
+            document.getElementById('admin-locality').value = "Provincial General";
+            document.getElementById('admin-entity-type').value = "Municipio";
+            document.getElementById('admin-circuit').value = circuito;
+            document.getElementById('admin-mesas').value = resumen.mesas;
+            document.getElementById('admin-participacion').value = resumen.participacion;
+
+            importacionEnMemoria = {
+                fileName: `Suma ${circuito} (${resumen.deptos.join(" + ")})`,
+                categorias: resumen.categorias
+            };
+
+            const selCat = document.getElementById('admin-election-type');
+            if (Array.from(selCat.options).some(o => o.value === codigos[0])) {
+                selCat.value = codigos[0];
+            }
+            actualizarBannerVistaPrevia();
+            mostrarCategoriaDesdeMemoria(codigos[0]);
+            document.getElementById('admin-status').innerText =
+                `👁️ Revisando suma de "${circuito}" (${resumen.deptos.join(" + ")}) — ${codigos.length} categoría(s).`;
+        }
+
+        async function guardarCircuitoCalculadoEnSupabase(circuito) {
+            const resumen = calcularResumenCircuitoMultiCategoria(circuito);
+            if (!resumen) return;
+
+            const anio = parseInt(document.getElementById('admin-year').value);
+            const tipoEleccion = document.getElementById('admin-election-kind').value;
+            const bloques = Object.values(resumen.categorias);
+
+            try {
+                for (const b of bloques) {
+                    await guardarBloqueCategoriaEnSupabase({
+                        anio,
+                        tipoEleccion,
+                        localidad: "Provincial General",
+                        tipoEntidad: "Municipio",
+                        circuito_id: circuito,
+                        categoria: b.code,
+                        mesas: resumen.mesas,
+                        participacion: resumen.participacion,
+                        blanco: b.blanco,
+                        nulos: b.nulos,
+                        parties: b.parties
+                    });
+                }
+                document.getElementById('admin-status').innerText =
+                    `✓ ¡Resultado General de "${circuito}" (${resumen.deptos.join(" + ")}) guardado en ${bloques.length} categoría(s)!`;
+                alert(`¡Listo! Se guardó el resultado General del circuito "${circuito}" (${resumen.deptos.join(" + ")}) para ${bloques.length} categoría(s) del año ${anio}.`);
+            } catch (err) {
+                alert("❌ Error al guardar el circuito: " + err.message);
+            }
+        }
+
+        async function guardarTodosLosCircuitosCalculados() {
+            const circuitos = Object.keys(acumuladorDepartamentos).filter(c => Object.keys(acumuladorDepartamentos[c]).length > 0);
+            if (circuitos.length === 0) return;
+
+            const anio = parseInt(document.getElementById('admin-year').value);
+            const tipoEleccion = document.getElementById('admin-election-kind').value;
+            const guardarIndividual = document.getElementById('chk-guardar-depto-individual').checked;
+            const btn = document.getElementById('btn-guardar-todos-circuitos');
+            btn.disabled = true;
+            btn.innerText = "Guardando en Supabase...";
+
+            try {
+                let totalBloquesGuardados = 0;
+
+                // Si está tildado, guardar también cada departamento individualmente
+                if (guardarIndividual) {
+                    for (const circ of circuitos) {
+                        const deptos = Object.values(acumuladorDepartamentos[circ] || {});
+                        for (const d of deptos) {
+                            for (const b of Object.values(d.categorias || {})) {
+                                await guardarBloqueCategoriaEnSupabase({
+                                    anio,
+                                    tipoEleccion,
+                                    localidad: `Dpto. ${d.depto}`,
+                                    tipoEntidad: "Departamento",
+                                    circuito_id: circ,
+                                    categoria: b.code,
+                                    mesas: `${d.mesasEsc} / ${d.mesasTot}`,
+                                    participacion: d.partPct ? d.partPct.toFixed(2).replace(".", ",") + "%" : "0,00%",
+                                    blanco: b.blanco,
+                                    nulos: b.nulos,
+                                    parties: b.parties
+                                });
+                            }
+                        }
+                    }
+                }
+
+                // Guardar los resultados Generales de cada Circuito
+                for (const circ of circuitos) {
+                    const resumen = calcularResumenCircuitoMultiCategoria(circ);
+                    if (!resumen) continue;
+                    for (const b of Object.values(resumen.categorias)) {
+                        await guardarBloqueCategoriaEnSupabase({
+                            anio,
+                            tipoEleccion,
+                            localidad: "Provincial General",
+                            tipoEntidad: "Municipio",
+                            circuito_id: circ,
+                            categoria: b.code,
+                            mesas: resumen.mesas,
+                            participacion: resumen.participacion,
+                            blanco: b.blanco,
+                            nulos: b.nulos,
+                            parties: b.parties
+                        });
+                        totalBloquesGuardados++;
+                    }
+                }
+
+                alert(`¡Éxito! Se guardaron ${circuitos.length} circuito(s) general(es) (${totalBloquesGuardados} bloques de categoría) en Supabase.`);
+                document.getElementById('admin-status').innerText = `✓ ${circuitos.length} circuitos guardados correctamente (${totalBloquesGuardados} categorías).`;
+            } catch (err) {
+                alert("❌ Error al guardar los circuitos: " + err.message);
+            } finally {
+                btn.disabled = false;
+                btn.innerText = "☁️ Guardar Todos los Circuitos Generales";
+            }
+        }
+
+        async function reconstruirCircuitosDesdeNube() {
+            const anio = parseInt(document.getElementById('admin-year').value);
+            const tipoEleccion = document.getElementById('admin-election-kind').value;
+
+            const { data, error } = await supabaseClient
+                .from('resultados_mesas')
+                .select('*')
+                .eq('anio', anio)
+                .eq('tipo_eleccion', tipoEleccion)
+                .eq('tipo_entidad', 'Departamento');
+
+            if (error) {
+                alert("❌ Error al consultar departamentos en Supabase: " + error.message);
+                return;
+            }
+            if (!data || data.length === 0) {
+                alert(`No se encontraron departamentos guardados para ${tipoEleccion} ${anio}.`);
+                return;
+            }
+
+            acumuladorDepartamentos = {};
+            data.forEach(row => {
+                const depto = normalizarNombreDepartamentoRN(row.localidad) || row.localidad.replace(/^Dpto\.\s*/i, "");
+                const circuito = row.circuito_id || MAPA_DEPTO_A_CIRCUITO_RN[depto] || "Valle Inferior";
+                const catCode = normalizarCodigoCategoriaAdmin(row.categoria) || "GOB";
+
+                if (!acumuladorDepartamentos[circuito]) acumuladorDepartamentos[circuito] = {};
+                if (!acumuladorDepartamentos[circuito][depto]) {
+                    const { esc, tot } = parsearMesasPar(row.mesas_procesadas);
+                    acumuladorDepartamentos[circuito][depto] = {
+                        depto,
+                        circuito,
+                        mesasEsc: esc,
+                        mesasTot: tot,
+                        inscriptos: 0,
+                        partPct: parsearPorcentajeFloat(row.porcentaje_participacion),
+                        categorias: {}
+                    };
+                }
+                if (!acumuladorDepartamentos[circuito][depto].categorias[catCode]) {
+                    acumuladorDepartamentos[circuito][depto].categorias[catCode] = {
+                        code: catCode,
+                        label: catCode,
+                        blanco: row.votos_blanco || 0,
+                        nulos: row.votos_nulos || 0,
+                        parties: []
+                    };
+                }
+                acumuladorDepartamentos[circuito][depto].categorias[catCode].parties.push({
+                    lista_id: row.lista_id,
+                    nombre_lista: row.nombre_lista,
+                    votos: row.votos || 0
+                });
+            });
+
+            renderCircuitosAcumulados();
+            document.getElementById('admin-status').innerText =
+                `🔄 Circuitos reconstruidos desde los departamentos guardados en Supabase (${tipoEleccion} ${anio}).`;
+        }
+
+        function limpiarAcumuladorDepartamentos() {
+            acumuladorDepartamentos = {};
+            renderCircuitosAcumulados();
+            document.getElementById('admin-status').innerText = "Acumulador de departamentos vaciado.";
+        }
+        // --- FIN LÓGICA CONSOLIDADOR ---
 
         function esEleccionNacional(tipo) {
             return tipo === "General" || tipo === "PASO";
@@ -664,24 +1232,20 @@
 
         function leerFilasActualesDelDOM() {
             const parties = [];
-            const esPorcentaje = modoCargaListas === 'porcentajes';
             document.querySelectorAll('.party-row').forEach(row => {
                 const nombre = row.querySelector('.party-name').value.trim();
                 if (nombre) {
-                    const numVal = parsearDecimalFlexible(row.querySelector('.party-votes').value);
-                    const votosEnteros = esPorcentaje ? Math.round(numVal * 100) : Math.round(numVal);
                     parties.push({
                         lista_id: parseInt(row.querySelector('.party-id').value) || 0,
                         nombre_lista: nombre,
-                        votos: votosEnteros,
-                        porcentaje_directo: esPorcentaje ? numVal : null
+                        votos: parseInt(row.querySelector('.party-votes').value) || 0
                     });
                 }
             });
             const subValidosText = document.getElementById('admin-subvalidos').value;
             const blanco = parseInt((subValidosText.match(/Blanco:\s*(\d+)/i) || [])[1]) || 0;
             const nulos = parseInt((subValidosText.match(/Nulos:\s*(\d+)/i) || [])[1]) || 0;
-            return { parties, blanco, nulos, esPorcentaje };
+            return { parties, blanco, nulos };
         }
 
         function guardarCambiosDeCategoriaEnMemoria() {
@@ -734,12 +1298,12 @@
             }
             const codigos = Object.keys(importacionEnMemoria.categorias);
             document.getElementById('staged-summary').innerText =
-                `Archivo "${importacionEnMemoria.fileName}" (${codigos.length} categoría${codigos.length > 1 ? 's' : ''})`;
+                `Vista previa: "${importacionEnMemoria.fileName}" (${codigos.length} categoría${codigos.length > 1 ? 's' : ''})`;
             renderBotonesRapidosCategoria();
             banner.classList.remove('hidden');
 
             if (codigos.length > 1) {
-                btnSaveAll.innerText = `Guardar Todas las Categorías del Archivo (${codigos.length}) ☁️`;
+                btnSaveAll.innerText = `Guardar Todas las Categorías en Vista Previa (${codigos.length}) ☁️`;
                 btnSaveAll.classList.remove('hidden');
             } else {
                 btnSaveAll.classList.add('hidden');
@@ -754,7 +1318,7 @@
             renderPartiesRows(datos.parties);
             renderBotonesRapidosCategoria();
             document.getElementById('admin-status').innerText =
-                `📋 Editando vista previa de "${importacionEnMemoria.fileName}" — Categoría ${catCode} (${datos.parties.length} listas).`;
+                `📋 Editando "${importacionEnMemoria.fileName}" — Categoría ${catCode} (${datos.parties.length} listas).`;
             return true;
         }
 
@@ -918,32 +1482,21 @@
             container.innerHTML = "";
             if (!data || !data.length) {
                 container.innerHTML = `<p class="text-xs text-slate-400 italic">Sin filas cargadas.</p>`;
-                actualizarResumenCargaListas();
                 return;
             }
-            const colorPalette = ["#0EA5E9", "#39C937", "#F97316", "#EAB308", "#EF4444", "#7C3AED", "#475569", "#0D9488"];
-            const esPct = modoCargaListas === 'porcentajes';
+            const colorPalette = ["#C6E265", "#FFEE55", "#88D9E8", "#B4B5E0", "#00AEEF", "#DA251D", "#444444", "#FBB03B"];
             [...data].sort((a, b) => (parseInt(b.votos) || 0) - (parseInt(a.votos) || 0)).forEach((row, idx) => {
                 const rowEl = document.createElement('div');
                 rowEl.className = "flex items-center gap-2 party-row bg-slate-50 p-2 rounded border";
-                const colorAuto = obtenerColorAutomaticoAdmin(row.nombre_lista, colorPalette[idx % colorPalette.length]);
-                const valorDisplay = esPct
-                    ? formatearPorcentajeInput((parseInt(row.votos) || 0) / 100)
-                    : String(parseInt(row.votos) || 0);
                 rowEl.innerHTML = `
-                    <input type="color" value="${colorAuto}" class="w-8 h-8 rounded cursor-pointer border-0 party-color flex-shrink-0">
-                    <input type="text" value="${row.lista_id}" class="w-14 sm:w-16 text-xs font-bold text-center border rounded py-1 party-id flex-shrink-0">
-                    <input type="text" value="${row.nombre_lista || 'Lista'}" oninput="this.closest('.party-row').querySelector('.party-color').value = obtenerColorAutomaticoAdmin(this.value, this.closest('.party-row').querySelector('.party-color').value)" class="w-full text-xs font-semibold border rounded px-2 py-1 party-name">
-                    <div class="relative flex items-center flex-shrink-0">
-                        <input type="text" inputmode="decimal" value="${valorDisplay}" oninput="onPartyValueInput(this)" placeholder="${esPct ? '0,00' : '0'}" class="w-28 text-right border rounded px-2 ${esPct ? 'pr-6' : ''} py-1 text-sm font-bold party-votes">
-                        <span class="party-unit-suffix ${esPct ? '' : 'hidden'} absolute right-2 text-xs font-extrabold text-slate-400 pointer-events-none">%</span>
-                    </div>
-                    <span class="party-live-pct hidden sm:inline-block w-16 text-right text-[11px] font-bold text-slate-500 flex-shrink-0">0,00%</span>
-                    <button type="button" onclick="this.closest('.party-row').remove(); actualizarResumenCargaListas();" class="bg-red-100 hover:bg-red-200 text-red-600 px-2 py-1 rounded text-xs font-bold flex-shrink-0">✕</button>
+                    <input type="color" value="${colorPalette[idx % colorPalette.length]}" class="w-8 h-8 rounded cursor-pointer border-0 party-color">
+                    <input type="text" value="${row.lista_id}" class="w-16 text-xs font-bold text-center border rounded party-id">
+                    <input type="text" value="${row.nombre_lista || 'Lista'}" class="w-full text-xs font-semibold border rounded px-2 py-1 party-name">
+                    <input type="number" value="${row.votos}" class="w-28 text-right border rounded px-2 py-1 text-sm font-bold party-votes">
+                    <button type="button" onclick="this.closest('.party-row').remove();" class="bg-red-100 text-red-600 px-2 py-1 rounded text-xs font-bold">✕</button>
                 `;
                 container.appendChild(rowEl);
             });
-            actualizarResumenCargaListas();
         }
 
         function addNewPartyRow() {
@@ -951,24 +1504,16 @@
             const emptyMsg = container.querySelector('p');
             if (emptyMsg) emptyMsg.remove();
 
-            const esPct = modoCargaListas === 'porcentajes';
             const rowEl = document.createElement('div');
             rowEl.className = "flex items-center gap-2 party-row bg-slate-50 p-2 rounded border";
             rowEl.innerHTML = `
-                <input type="color" value="#0063BE" class="w-8 h-8 rounded cursor-pointer border-0 party-color flex-shrink-0">
-                <input type="text" value="1" class="w-14 sm:w-16 text-xs font-bold text-center border rounded py-1 party-id flex-shrink-0">
-                <input type="text" value="" placeholder="Nombre de Lista / Fuerza Política" oninput="this.closest('.party-row').querySelector('.party-color').value = obtenerColorAutomaticoAdmin(this.value, this.closest('.party-row').querySelector('.party-color').value)" class="w-full text-xs font-semibold border rounded px-2 py-1 party-name">
-                <div class="relative flex items-center flex-shrink-0">
-                    <input type="text" inputmode="decimal" value="${esPct ? '0,00' : '0'}" oninput="onPartyValueInput(this)" placeholder="${esPct ? '0,00' : '0'}" class="w-28 text-right border rounded px-2 ${esPct ? 'pr-6' : ''} py-1 text-sm font-bold party-votes">
-                    <span class="party-unit-suffix ${esPct ? '' : 'hidden'} absolute right-2 text-xs font-extrabold text-slate-400 pointer-events-none">%</span>
-                </div>
-                <span class="party-live-pct hidden sm:inline-block w-16 text-right text-[11px] font-bold text-slate-500 flex-shrink-0">0,00%</span>
-                <button type="button" onclick="this.closest('.party-row').remove(); actualizarResumenCargaListas();" class="bg-red-100 hover:bg-red-200 text-red-600 px-2 py-1 rounded text-xs font-bold flex-shrink-0">✕</button>
+                <input type="color" value="#0063BE" class="w-8 h-8 rounded cursor-pointer border-0 party-color">
+                <input type="text" value="1" class="w-16 text-xs font-bold text-center border rounded party-id">
+                <input type="text" value="Nombre de Lista" class="w-full text-xs font-semibold border rounded px-2 py-1 party-name">
+                <input type="number" value="0" class="w-28 text-right border rounded px-2 py-1 text-sm font-bold party-votes">
+                <button type="button" onclick="this.closest('.party-row').remove();" class="bg-red-100 text-red-600 px-2 py-1 rounded text-xs font-bold">✕</button>
             `;
             container.appendChild(rowEl);
-            actualizarResumenCargaListas();
-            const nameInput = rowEl.querySelector('.party-name');
-            if (nameInput) nameInput.focus();
         }
 
         function preprocesarImagenParaOCR(fileOrBlob) {
@@ -1121,9 +1666,9 @@
 
                 if (parties.length > 0) {
                     renderPartiesRows(parties);
-                    statusEl.innerText = `✓ Captura leída con éxito (${parties.length} listas detectadas). Verificá los datos y guardá en Supabase.`;
+                    statusEl.innerText = `✓ Captura leída con éxito (${parties.length} listas detectadas).`;
                 } else {
-                    statusEl.innerText = "⚠️ Se leyeron los totales, pero no se detectaron filas de listas. Revisá la nitidez de la imagen.";
+                    statusEl.innerText = "⚠️ Se leyeron los totales, pero no se detectaron filas de listas.";
                 }
             } catch (err) {
                 alert("Error al leer la imagen: " + err.message);
@@ -1176,12 +1721,8 @@
 
                 if (filtrados.length > 0) {
                     let row = filtrados[0];
-                    const mesasRaw = String(row.mesas_procesadas || "0");
-                    const esModoPorcentajeGuardado = mesasRaw.includes("[%]");
-                    const mesasLimpias = mesasRaw.replace(/\s*\[%\]\s*/g, "").trim() || "0 / 0";
-
                     document.getElementById('admin-locality').value = row.localidad || localidad;
-                    document.getElementById('admin-mesas').value = mesasLimpias;
+                    document.getElementById('admin-mesas').value = row.mesas_procesadas || "0";
                     document.getElementById('admin-participacion').value = row.porcentaje_participacion || "0.00%";
                     document.getElementById('admin-subvalidos').value = `Blanco: ${row.votos_blanco || 0} | Nulos: ${row.votos_nulos || 0}`;
                     if (row.tipo_entidad) document.getElementById('admin-entity-type').value = row.tipo_entidad;
@@ -1193,14 +1734,12 @@
                         }
                     }
 
-                    cambiarModoCargaListas(esModoPorcentajeGuardado ? 'porcentajes' : 'votos', { omitirConversion: true });
                     renderPartiesRows(filtrados);
-                    document.getElementById('admin-status').innerText = `✓ Datos de "${row.localidad || localidad}" (${tipoEleccion} - ${circuitoSeleccionado})${esModoPorcentajeGuardado ? ' [Modo Porcentajes]' : ''} cargados.`;
+                    document.getElementById('admin-status').innerText = `✓ Datos de "${row.localidad || localidad}" (${tipoEleccion} - ${circuitoSeleccionado}) cargados.`;
                     return;
                 }
             }
 
-            cambiarModoCargaListas('votos', { omitirConversion: true });
             renderPartiesRows([]);
             document.getElementById('admin-mesas').value = "0 / 0";
             document.getElementById('admin-participacion').value = "0.00%";
@@ -1299,728 +1838,15 @@
             }
         }
 
-        async function procesarExcelConsolidadoProvincial(workbook) {
-            const statusEl = document.getElementById('admin-status');
-            const progressEl = document.getElementById('ocr-progress');
-
-            const resumenSheet = workbook.Sheets['Resumen Provincial'];
-            const resumenRows = XLSX.utils.sheet_to_json(resumenSheet, { header: 1, defval: "" });
-            let anioDetectado = 2015;
-            const tituloResumen = String(resumenRows[0]?.[0] || "");
-            const matchAnio = tituloResumen.match(/(20\d{2})/);
-            if (matchAnio) anioDetectado = parseInt(matchAnio[1], 10);
-
-            const totalMesasProv = limpiarNumeroEntero(resumenRows[4]?.[6]) || 1533;
-            const partRawProv = resumenRows[4]?.[4];
-            const partProvStr = typeof partRawProv === "number"
-                ? (partRawProv <= 1 ? (partRawProv * 100).toFixed(2).replace(".", ",") + "%" : partRawProv.toFixed(2).replace(".", ",") + "%")
-                : "75,87%";
-
-            const bloques = [];
-            const metaLocalidad = {};
-
-            let bloqueActual = null;
-            for (let i = 6; i < resumenRows.length; i++) {
-                const r = resumenRows[i];
-                const col0 = String(r[0] ?? "").trim();
-                const col1 = String(r[1] ?? "").trim();
-                const col3 = normalizarTexto(String(r[3] ?? ""));
-                const votos = limpiarNumeroEntero(r[4]);
-
-                if (col0.includes("GOBERNADOR")) {
-                    if (bloqueActual) bloques.push(bloqueActual);
-                    bloqueActual = {
-                        anio: anioDetectado,
-                        tipoEleccion: "Provincial",
-                        localidad: "Provincial General",
-                        tipoEntidad: "Municipio",
-                        circuito_id: "Provincial",
-                        categoria: "GOB",
-                        mesas: `${totalMesasProv} / ${totalMesasProv}`,
-                        participacion: partProvStr,
-                        blanco: 0,
-                        nulos: 0,
-                        parties: []
-                    };
-                    continue;
-                }
-                if (col0.includes("LEGISLADORES")) {
-                    if (bloqueActual) bloques.push(bloqueActual);
-                    bloqueActual = {
-                        anio: anioDetectado,
-                        tipoEleccion: "Provincial",
-                        localidad: "Provincial General",
-                        tipoEntidad: "Municipio",
-                        circuito_id: "Provincial",
-                        categoria: "LEGP",
-                        mesas: `${totalMesasProv} / ${totalMesasProv}`,
-                        participacion: partProvStr,
-                        blanco: 0,
-                        nulos: 0,
-                        parties: []
-                    };
-                    continue;
-                }
-
-                if (!bloqueActual) continue;
-
-                if (col3 === "positivo" && col1) {
-                    bloqueActual.parties.push({
-                        lista_id: parsearListaId(col0, bloqueActual.parties.length + 1),
-                        nombre_lista: col1,
-                        votos: votos
-                    });
-                } else if (col0 === "BLC" || normalizarTexto(col1).includes("blanco")) {
-                    bloqueActual.blanco = votos;
-                } else if (col0 === "NUL" || normalizarTexto(col1).includes("nulos")) {
-                    bloqueActual.nulos = votos;
-                }
-            }
-            if (bloqueActual) bloques.push(bloqueActual);
-
-            if (workbook.SheetNames.includes('GOB por Región')) {
-                const regRows = XLSX.utils.sheet_to_json(workbook.Sheets['GOB por Región'], { header: 1, defval: "" });
-                for (let i = 4; i < regRows.length; i++) {
-                    const r = regRows[i];
-                    const codigo = String(r[0] ?? "").trim();
-                    const regionRaw = String(r[1] ?? "").trim();
-                    if (!regionRaw || normalizarTexto(codigo) === "total") continue;
-
-                    const circuito = normalizarNombreCircuitoRN(regionRaw);
-                    const mesas = limpiarNumeroEntero(r[2]);
-                    const hab = limpiarNumeroEntero(r[3]);
-                    const votantes = limpiarNumeroEntero(r[4]);
-                    const partStr = hab > 0 ? ((votantes / hab) * 100).toFixed(2).replace(".", ",") + "%" : "0,00%";
-
-                    bloques.push({
-                        anio: anioDetectado,
-                        tipoEleccion: "Provincial",
-                        localidad: "Provincial General",
-                        tipoEntidad: "Municipio",
-                        circuito_id: circuito,
-                        categoria: "GOB",
-                        mesas: `${mesas} / ${mesas}`,
-                        participacion: partStr,
-                        blanco: limpiarNumeroEntero(r[11]),
-                        nulos: limpiarNumeroEntero(r[12]) + limpiarNumeroEntero(r[13]) + limpiarNumeroEntero(r[14]),
-                        parties: [
-                            { lista_id: 414, nombre_lista: "Alianza Juntos Somos Río Negro", votos: limpiarNumeroEntero(r[7]) },
-                            { lista_id: 412, nombre_lista: "Alianza Frente para la Victoria Distrito Río Negro", votos: limpiarNumeroEntero(r[8]) },
-                            { lista_id: 415, nombre_lista: "Alianza Frente Progresista por la Igualdad y la República", votos: limpiarNumeroEntero(r[9]) },
-                            { lista_id: 3, nombre_lista: "Unión Cívica Radical", votos: limpiarNumeroEntero(r[10]) }
-                        ]
-                    });
-                }
-            }
-
-            if (workbook.SheetNames.includes('GOB por Localidad')) {
-                const locRows = XLSX.utils.sheet_to_json(workbook.Sheets['GOB por Localidad'], { header: 1, defval: "" });
-                for (let i = 4; i < locRows.length; i++) {
-                    const r = locRows[i];
-                    const codigo = String(r[0] ?? "").trim();
-                    const regionRaw = String(r[1] ?? "").trim();
-                    const locRaw = String(r[2] ?? "").trim();
-                    if (!locRaw || normalizarTexto(codigo) === "total") continue;
-
-                    const esCF = /\(\s*c\.?\s*f\.?\s*\)?$/i.test(locRaw);
-                    const localidadLimpia = locRaw.replace(/\(\s*c\.?\s*f\.?\s*\)?$/i, "").trim();
-                    const tipoEntidad = esCF ? "Comision de Fomento" : "Municipio";
-                    const circuito = normalizarNombreCircuitoRN(regionRaw);
-
-                    const mesas = limpiarNumeroEntero(r[3]);
-                    const hab = limpiarNumeroEntero(r[4]);
-                    const votantes = limpiarNumeroEntero(r[5]);
-                    const partStr = hab > 0 ? ((votantes / hab) * 100).toFixed(2).replace(".", ",") + "%" : "0,00%";
-
-                    metaLocalidad[normalizarTexto(localidadLimpia)] = {
-                        mesas: `${mesas} / ${mesas}`,
-                        participacion: partStr,
-                        circuito: circuito,
-                        tipoEntidad: tipoEntidad
-                    };
-
-                    bloques.push({
-                        anio: anioDetectado,
-                        tipoEleccion: "Provincial",
-                        localidad: localidadLimpia,
-                        tipoEntidad: tipoEntidad,
-                        circuito_id: circuito,
-                        categoria: "GOB",
-                        mesas: `${mesas} / ${mesas}`,
-                        participacion: partStr,
-                        blanco: limpiarNumeroEntero(r[12]),
-                        nulos: limpiarNumeroEntero(r[13]) + limpiarNumeroEntero(r[14]) + limpiarNumeroEntero(r[15]),
-                        parties: [
-                            { lista_id: 414, nombre_lista: "Alianza Juntos Somos Río Negro", votos: limpiarNumeroEntero(r[8]) },
-                            { lista_id: 412, nombre_lista: "Alianza Frente para la Victoria Distrito Río Negro", votos: limpiarNumeroEntero(r[9]) },
-                            { lista_id: 415, nombre_lista: "Alianza Frente Progresista por la Igualdad y la República", votos: limpiarNumeroEntero(r[10]) },
-                            { lista_id: 3, nombre_lista: "Unión Cívica Radical", votos: limpiarNumeroEntero(r[11]) }
-                        ]
-                    });
-                }
-            }
-
-            if (workbook.SheetNames.includes('Legisladores Circuito (LRC)')) {
-                const lrcRows = XLSX.utils.sheet_to_json(workbook.Sheets['Legisladores Circuito (LRC)'], { header: 1, defval: "" });
-                const mapaRegionesLRC = {};
-
-                for (let i = 4; i < lrcRows.length; i++) {
-                    const r = lrcRows[i];
-                    const regionRaw = String(r[1] ?? "").trim();
-                    const agrupacion = String(r[3] ?? "").trim();
-                    if (!regionRaw || !agrupacion) continue;
-
-                    const circuito = normalizarNombreCircuitoRN(regionRaw);
-                    if (!mapaRegionesLRC[circuito]) {
-                        const refGob = bloques.find(b => b.categoria === "GOB" && b.localidad === "Provincial General" && b.circuito_id === circuito);
-                        mapaRegionesLRC[circuito] = {
-                            anio: anioDetectado,
-                            tipoEleccion: "Provincial",
-                            localidad: "Provincial General",
-                            tipoEntidad: "Municipio",
-                            circuito_id: circuito,
-                            categoria: "LEGC",
-                            mesas: refGob ? refGob.mesas : "0 / 0",
-                            participacion: refGob ? refGob.participacion : "0,00%",
-                            blanco: 0,
-                            nulos: 0,
-                            parties: []
-                        };
-                    }
-                    mapaRegionesLRC[circuito].parties.push({
-                        lista_id: parsearListaId(r[2], mapaRegionesLRC[circuito].parties.length + 1),
-                        nombre_lista: agrupacion,
-                        votos: limpiarNumeroEntero(r[5])
-                    });
-                }
-                Object.values(mapaRegionesLRC).forEach(b => bloques.push(b));
-            }
-
-            if (workbook.SheetNames.includes('Municipios y Com. Fomento')) {
-                const munRows = XLSX.utils.sheet_to_json(workbook.Sheets['Municipios y Com. Fomento'], { header: 1, defval: "" });
-                const mapaLocales = {};
-
-                for (let i = 4; i < munRows.length; i++) {
-                    const r = munRows[i];
-                    const catRaw = normalizarTexto(String(r[0] ?? ""));
-                    const regionRaw = String(r[2] ?? "").trim();
-                    const locRaw = String(r[3] ?? "").trim();
-                    const agrupacion = String(r[5] ?? "").trim();
-                    if (!locRaw || !agrupacion) continue;
-
-                    const esCF = catRaw.includes("fomento") || /\(\s*c\.?\s*f\.?\s*\)?$/i.test(locRaw);
-                    const catCode = esCF ? "COF" : "INT";
-                    const tipoEntidad = esCF ? "Comision de Fomento" : "Municipio";
-                    const localidadLimpia = locRaw.replace(/\(\s*c\.?\s*f\.?\s*\)?$/i, "").trim();
-                    const circuito = normalizarNombreCircuitoRN(regionRaw);
-                    const key = `${catCode}__${normalizarTexto(localidadLimpia)}`;
-
-                    if (!mapaLocales[key]) {
-                        const meta = metaLocalidad[normalizarTexto(localidadLimpia)];
-                        mapaLocales[key] = {
-                            anio: anioDetectado,
-                            tipoEleccion: "Provincial",
-                            localidad: localidadLimpia,
-                            tipoEntidad: tipoEntidad,
-                            circuito_id: circuito,
-                            categoria: catCode,
-                            mesas: meta ? meta.mesas : "1 / 1",
-                            participacion: meta ? meta.participacion : "0,00%",
-                            blanco: 0,
-                            nulos: 0,
-                            parties: []
-                        };
-                    }
-
-                    mapaLocales[key].parties.push({
-                        lista_id: parsearListaId(r[4], mapaLocales[key].parties.length + 1),
-                        nombre_lista: agrupacion,
-                        votos: limpiarNumeroEntero(r[7])
-                    });
-                }
-                Object.values(mapaLocales).forEach(b => bloques.push(b));
-            }
-
-            document.getElementById('admin-year').value = String(anioDetectado);
-            actualizarTiposEleccionAdmin();
-            document.getElementById('admin-election-kind').value = "Provincial";
-            actualizarOpcionesCategoriaAdmin();
-            actualizarDivisionTerritorialAdmin();
-            document.getElementById('admin-locality').value = "Provincial General";
-            document.getElementById('admin-circuit').value = "Provincial";
-            document.getElementById('admin-election-type').value = "GOB";
-
-            if (bloques.length > 0) {
-                const p0 = bloques[0];
-                document.getElementById('admin-mesas').value = p0.mesas;
-                document.getElementById('admin-participacion').value = p0.participacion;
-                document.getElementById('admin-subvalidos').value = `Blanco: ${p0.blanco} | Nulos: ${p0.nulos}`;
-                renderPartiesRows(p0.parties);
-            }
-
-            const resumenMsg =
-                `Se detectó el Consolidado Provincial ${anioDetectado} completo con ${bloques.length} bloques de resultados:\n\n` +
-                `• Resumen Provincial (Gobernador y Legisladores Poblacionales)\n` +
-                `• 8 Circuitos Regionales (Gobernador y Legisladores Circuitales)\n` +
-                `• 92 Localidades (Gobernador)\n` +
-                `• Municipios y Comisiones de Fomento (Intendentes y Com. de Fomento)\n\n` +
-                `¿Querés importar y guardar TODO automáticamente en Supabase ahora mismo?`;
-
-            if (confirm(resumenMsg)) {
-                progressEl.classList.remove('hidden');
-                try {
-                    progressEl.innerText = `⏳ Preparando base de datos para ${anioDetectado}...`;
-                    await supabaseClient
-                        .from('resultados_mesas')
-                        .delete()
-                        .eq('anio', anioDetectado)
-                        .eq('tipo_eleccion', 'Provincial');
-
-                    const allRows = [];
-                    for (const b of bloques) {
-                        for (const p of b.parties) {
-                            allRows.push({
-                                anio: b.anio,
-                                tipo_eleccion: b.tipoEleccion,
-                                localidad: b.localidad,
-                                tipo_entidad: b.tipoEntidad,
-                                circuito_id: b.circuito_id,
-                                categoria: b.categoria,
-                                mesa_numero: 1,
-                                mesas_procesadas: b.mesas,
-                                porcentaje_participacion: b.participacion,
-                                lista_id: p.lista_id,
-                                nombre_lista: p.nombre_lista,
-                                votos: p.votos,
-                                votos_blanco: b.blanco,
-                                votos_nulos: b.nulos
-                            });
-                        }
-                    }
-
-                    const chunkSize = 250;
-                    for (let i = 0; i < allRows.length; i += chunkSize) {
-                        const chunk = allRows.slice(i, i + chunkSize);
-                        const pct = Math.min(100, Math.round(((i + chunk.length) / allRows.length) * 100));
-                        progressEl.innerText = `⏳ Guardando en Supabase (${pct}%)...`;
-                        const { error: errIns } = await supabaseClient.from('resultados_mesas').insert(chunk);
-                        if (errIns) throw new Error(errIns.message);
-                    }
-
-                    statusEl.innerText = `✓ ¡Consolidado ${anioDetectado} guardado completo (${bloques.length} bloques / ${allRows.length} registros)!`;
-                    alert(`¡Éxito total! Se cargaron los ${bloques.length} bloques de las Elecciones Provinciales ${anioDetectado} en el tablero.`);
-                } catch (err) {
-                    alert("❌ Error al guardar el consolidado: " + err.message);
-                    statusEl.innerText = "⚠️ Error al guardar el consolidado.";
-                } finally {
-                    progressEl.classList.add('hidden');
-                    progressEl.innerText = "";
-                }
-            } else {
-                statusEl.innerText = `✓ Consolidado ${anioDetectado} leído (${bloques.length} bloques listos).`;
-            }
-        }
-
-        const MAPA_LOCALIDAD_2025_RN = {
-            "allen": { nombre: "Allen", circuito: "Alto Valle Centro" },
-            "campo grande": { nombre: "Campo Grande", circuito: "Alto Valle Oeste" },
-            "catriel": { nombre: "Catriel", circuito: "Alto Valle Oeste" },
-            "cervantes": { nombre: "Cervantes", circuito: "Alto Valle Centro" },
-            "cinco saltos": { nombre: "Cinco Saltos", circuito: "Alto Valle Oeste" },
-            "cipolletti": { nombre: "Cipolletti", circuito: "Alto Valle Oeste" },
-            "comallo": { nombre: "Comallo", circuito: "Línea Sur" },
-            "contralmirante cordero": { nombre: "Contralmirante Cordero", circuito: "Alto Valle Oeste" },
-            "coronel belisle": { nombre: "Coronel Belisle", circuito: "Valle Medio" },
-            "chichinales": { nombre: "Chichinales", circuito: "Alto Valle Este" },
-            "chimpay": { nombre: "Chimpay", circuito: "Valle Medio" },
-            "choele choel": { nombre: "Choele Choel", circuito: "Valle Medio" },
-            "darwin": { nombre: "Darwin", circuito: "Valle Medio" },
-            "dina huapi": { nombre: "Dina Huapi", circuito: "Circuito Andino" },
-            "el bolson": { nombre: "El Bolsón", circuito: "Circuito Andino" },
-            "general conesa": { nombre: "General Conesa", circuito: "Valle Inferior" },
-            "general enrique godoy": { nombre: "General Enrique Godoy", circuito: "Alto Valle Este" },
-            "general fernandez oro": { nombre: "General Fernández Oro", circuito: "Alto Valle Oeste" },
-            "general roca": { nombre: "General Roca", circuito: "Alto Valle Centro" },
-            "guardia mitre": { nombre: "Guardia Mitre", circuito: "Valle Inferior" },
-            "ingeniero huergo": { nombre: "Ingeniero Huergo", circuito: "Alto Valle Este" },
-            "ingeniero jacobacci": { nombre: "Ingeniero Jacobacci", circuito: "Línea Sur" },
-            "lamarque": { nombre: "Lamarque", circuito: "Valle Medio" },
-            "los menucos": { nombre: "Los Menucos", circuito: "Línea Sur" },
-            "luis beltran": { nombre: "Luis Beltrán", circuito: "Valle Medio" },
-            "mainque": { nombre: "Mainqué", circuito: "Alto Valle Este" },
-            "maquinchao": { nombre: "Maquinchao", circuito: "Línea Sur" },
-            "ministro ramos mexia": { nombre: "Ministro Ramos Mexía", circuito: "Línea Sur" },
-            "norquinco": { nombre: "Ñorquincó", circuito: "Circuito Andino" },
-            "pilcaniyeu": { nombre: "Pilcaniyeu", circuito: "Línea Sur" },
-            "pomona": { nombre: "Pomona", circuito: "Valle Medio" },
-            "rio colorado": { nombre: "Río Colorado", circuito: "Valle Medio" },
-            "san antonio oeste": { nombre: "San Antonio Oeste", circuito: "Circuito Atlántico" },
-            "las grutas": { nombre: "Las Grutas", circuito: "Circuito Atlántico" },
-            "puerto de sae": { nombre: "Puerto de San Antonio Este", circuito: "Circuito Atlántico" },
-            "san carlos de bariloche": { nombre: "San Carlos de Bariloche", circuito: "Circuito Andino" },
-            "sierra colorada": { nombre: "Sierra Colorada", circuito: "Línea Sur" },
-            "sierra grande": { nombre: "Sierra Grande", circuito: "Circuito Atlántico" },
-            "valcheta": { nombre: "Valcheta", circuito: "Línea Sur" },
-            "viedma": { nombre: "Viedma", circuito: "Valle Inferior" },
-            "villa regina": { nombre: "Villa Regina", circuito: "Alto Valle Este" }
-        };
-
-        function formatearParticipacionExcel(valRaw) {
-            if (typeof valRaw === "number" && !isNaN(valRaw)) {
-                const pct = valRaw <= 1 ? valRaw * 100 : valRaw;
-                return pct.toFixed(2).replace(".", ",") + "%";
-            }
-            const limpio = String(valRaw ?? "").replace(/\s+/g, "").replace("%", "").replace(",", ".");
-            const num = parseFloat(limpio);
-            if (!isNaN(num) && num > 0) {
-                const pct = num <= 1 ? num * 100 : num;
-                return pct.toFixed(2).replace(".", ",") + "%";
-            }
-            return "0,00%";
-        }
-
-        function formatearNombreLocalidad2025(rawLoc) {
-            const norm = normalizarTexto(rawLoc);
-            if (MAPA_LOCALIDAD_2025_RN[norm]) {
-                return MAPA_LOCALIDAD_2025_RN[norm];
-            }
-            const limpio = String(rawLoc || "").trim().toLowerCase().replace(/\w/g, l => l.toUpperCase());
-            return { nombre: limpio, circuito: MAPA_LOCALIDAD_CIRCUITO_RN[norm] || "Provincial" };
-        }
-
-        async function procesarExcelLegislativas2025(workbook, fileName = "Escrutinio 2025.xlsx") {
-            const statusEl = document.getElementById('admin-status');
-            const progressEl = document.getElementById('ocr-progress');
-
-            const hojasCategorias = [
-                { sheetName: workbook.SheetNames.find(s => normalizarTexto(s) === "senadores"), code: "SEN", label: "Senador Nacional" },
-                { sheetName: workbook.SheetNames.find(s => normalizarTexto(s) === "diputados"), code: "DIP", label: "Diputado Nacional" }
-            ].filter(h => h.sheetName);
-
-            const partidosConfig = [
-                { colVotos: 3, lista_id: 503, nombre: "JUNTOS DEFENDEMOS RIONEGRO" },
-                { colVotos: 5, lista_id: 501, nombre: "FUERZA PATRIA" },
-                { colVotos: 7, lista_id: 64, nombre: "PRO - PROPUESTA REPUBLICANA" },
-                { colVotos: 9, lista_id: 504, nombre: "FRENTE DE IZQUIERDA Y DE TRABAJADORES" },
-                { colVotos: 11, lista_id: 13, nombre: "MOVIMIENTO AL SOCIALISMO" },
-                { colVotos: 13, lista_id: 181, nombre: "PRIMERO RIO NEGRO" },
-                { colVotos: 15, lista_id: 502, nombre: "ALIANZA LA LIBERTAD AVANZA" }
-            ];
-
-            let anioDetectado = 2025;
-            const bloques = [];
-
-            for (const hojaCfg of hojasCategorias) {
-                const rows = XLSX.utils.sheet_to_json(workbook.Sheets[hojaCfg.sheetName], { header: 1, defval: "" });
-                const titulo = String(rows[0]?.[0] || "");
-                const mAnio = titulo.match(/(20\d{2})/);
-                if (mAnio) anioDetectado = parseInt(mAnio[1], 10);
-
-                const headerRow = rows[2] || [];
-                const partidosActivos = partidosConfig.map(p => {
-                    const headerNombre = String(headerRow[p.colVotos] || "").trim();
-                    return {
-                        ...p,
-                        nombre: headerNombre || p.nombre
-                    };
-                });
-
-                const acumCircuitos = {};
-                let totalProv = {
-                    electores: 0,
-                    votantes: 0,
-                    mesas: 0,
-                    otros: 0,
-                    votos: partidosActivos.map(() => 0)
-                };
-
-                for (let i = 3; i < rows.length; i++) {
-                    const r = rows[i];
-                    const locRaw = String(r[0] ?? "").trim();
-                    const locNorm = normalizarTexto(locRaw);
-
-                    if (!locRaw) continue;
-                    if (locNorm === "total" || locNorm === "totales" || locNorm === "real") {
-                        if (locNorm === "total" || locNorm === "totales") {
-                            const mesasTot = limpiarNumeroEntero(r[19]) || totalProv.mesas;
-                            const electTot = limpiarNumeroEntero(r[2]) || totalProv.electores;
-                            const votTot = limpiarNumeroEntero(r[18]) || totalProv.votantes;
-                            const otrosTot = limpiarNumeroEntero(r[17]);
-                            const partTotStr = electTot > 0
-                                ? ((votTot / electTot) * 100).toFixed(2).replace(".", ",") + "%"
-                                : "0,00%";
-
-                            bloques.push({
-                                anio: anioDetectado,
-                                tipoEleccion: "General",
-                                localidad: "Provincial General",
-                                tipoEntidad: "Municipio",
-                                circuito_id: "Provincial",
-                                categoria: hojaCfg.code,
-                                mesas: `${mesasTot} / ${mesasTot}`,
-                                participacion: partTotStr,
-                                blanco: 0,
-                                nulos: otrosTot,
-                                parties: partidosActivos.map(p => ({
-                                    lista_id: p.lista_id,
-                                    nombre_lista: p.nombre,
-                                    votos: limpiarNumeroEntero(r[p.colVotos])
-                                }))
-                            });
-                        }
-                        break;
-                    }
-
-                    const { nombre: localidadLimpia, circuito } = formatearNombreLocalidad2025(locRaw);
-                    const electores = limpiarNumeroEntero(r[2]);
-                    const otrosVotos = limpiarNumeroEntero(r[17]);
-                    const totalVotos = limpiarNumeroEntero(r[18]);
-                    const mesas = limpiarNumeroEntero(r[19]) || 1;
-                    const partStr = formatearParticipacionExcel(r[20]);
-
-                    const partiesLoc = partidosActivos.map((p, idx) => {
-                        const v = limpiarNumeroEntero(r[p.colVotos]);
-                        totalProv.votos[idx] += v;
-                        return {
-                            lista_id: p.lista_id,
-                            nombre_lista: p.nombre,
-                            votos: v
-                        };
-                    });
-
-                    totalProv.electores += electores;
-                    totalProv.votantes += totalVotos;
-                    totalProv.mesas += mesas;
-                    totalProv.otros += otrosVotos;
-
-                    if (circuito && circuito !== "Provincial") {
-                        if (!acumCircuitos[circuito]) {
-                            acumCircuitos[circuito] = {
-                                electores: 0,
-                                votantes: 0,
-                                mesas: 0,
-                                otros: 0,
-                                votos: partidosActivos.map(() => 0)
-                            };
-                        }
-                        acumCircuitos[circuito].electores += electores;
-                        acumCircuitos[circuito].votantes += totalVotos;
-                        acumCircuitos[circuito].mesas += mesas;
-                        acumCircuitos[circuito].otros += otrosVotos;
-                        partiesLoc.forEach((pl, idx) => {
-                            acumCircuitos[circuito].votos[idx] += pl.votos;
-                        });
-                    }
-
-                    bloques.push({
-                        anio: anioDetectado,
-                        tipoEleccion: "General",
-                        localidad: localidadLimpia,
-                        tipoEntidad: "Municipio",
-                        circuito_id: circuito,
-                        categoria: hojaCfg.code,
-                        mesas: `${mesas} / ${mesas}`,
-                        participacion: partStr,
-                        blanco: 0,
-                        nulos: otrosVotos,
-                        parties: partiesLoc
-                    });
-                }
-
-                for (const [circNombre, cData] of Object.entries(acumCircuitos)) {
-                    const partCirc = cData.electores > 0
-                        ? ((cData.votantes / cData.electores) * 100).toFixed(2).replace(".", ",") + "%"
-                        : "0,00%";
-                    bloques.push({
-                        anio: anioDetectado,
-                        tipoEleccion: "General",
-                        localidad: "Provincial General",
-                        tipoEntidad: "Municipio",
-                        circuito_id: circNombre,
-                        categoria: hojaCfg.code,
-                        mesas: `${cData.mesas} / ${cData.mesas}`,
-                        participacion: partCirc,
-                        blanco: 0,
-                        nulos: cData.otros,
-                        parties: partidosActivos.map((p, idx) => ({
-                            lista_id: p.lista_id,
-                            nombre_lista: p.nombre,
-                            votos: cData.votos[idx]
-                        }))
-                    });
-                }
-            }
-
-            document.getElementById('admin-year').value = String(anioDetectado);
-            actualizarTiposEleccionAdmin();
-            document.getElementById('admin-election-kind').value = "General";
-            actualizarOpcionesCategoriaAdmin();
-            actualizarDivisionTerritorialAdmin();
-            document.getElementById('admin-locality').value = "Provincial General";
-            document.getElementById('admin-circuit').value = "Provincial";
-            document.getElementById('admin-election-type').value = "SEN";
-
-            const previewProvSen = bloques.find(b => b.localidad === "Provincial General" && b.circuito_id === "Provincial" && b.categoria === "SEN") || bloques[0];
-            const previewProvDip = bloques.find(b => b.localidad === "Provincial General" && b.circuito_id === "Provincial" && b.categoria === "DIP");
-
-            if (previewProvSen) {
-                document.getElementById('admin-mesas').value = previewProvSen.mesas;
-                document.getElementById('admin-participacion').value = previewProvSen.participacion;
-                document.getElementById('admin-subvalidos').value = `Blanco: ${previewProvSen.blanco} | Nulos: ${previewProvSen.nulos}`;
-                renderPartiesRows(previewProvSen.parties);
-            }
-
-            if (previewProvSen && previewProvDip) {
-                importacionEnMemoria = {
-                    fileName,
-                    categorias: {
-                        SEN: { code: "SEN", label: "Senador Nacional (Provincial)", parties: previewProvSen.parties, blanco: previewProvSen.blanco, nulos: previewProvSen.nulos },
-                        DIP: { code: "DIP", label: "Diputado Nacional (Provincial)", parties: previewProvDip.parties, blanco: previewProvDip.blanco, nulos: previewProvDip.nulos }
-                    }
-                };
-                actualizarBannerVistaPrevia();
-            }
-
-            const resumenMsg =
-                `Se detectó el Escrutinio Legislativo ${anioDetectado} ("${fileName}") con ${bloques.length} bloques de resultados:
-
-` +
-                `• Categorías: Senadores Nacionales (SEN) y Diputados Nacionales (DIP)
-` +
-                `• 41 Localidades de Río Negro (82 bloques)
-` +
-                `• Totales calculados por los 8 Circuitos Electorales y Total Provincial
-
-` +
-                `¿Querés importar y guardar TODO automáticamente en Supabase ahora mismo?`;
-
-            if (confirm(resumenMsg)) {
-                progressEl.classList.remove('hidden');
-                try {
-                    progressEl.innerText = `⏳ Limpiando registros previos de ${anioDetectado} (SEN/DIP)...`;
-                    await supabaseClient
-                        .from('resultados_mesas')
-                        .delete()
-                        .eq('anio', anioDetectado)
-                        .eq('tipo_eleccion', 'General')
-                        .in('categoria', ['SEN', 'DIP']);
-
-                    const allRows = [];
-                    for (const b of bloques) {
-                        for (const p of b.parties) {
-                            allRows.push({
-                                anio: b.anio,
-                                tipo_eleccion: b.tipoEleccion,
-                                localidad: b.localidad,
-                                tipo_entidad: b.tipoEntidad,
-                                circuito_id: b.circuito_id,
-                                categoria: b.categoria,
-                                mesa_numero: 1,
-                                mesas_procesadas: b.mesas,
-                                porcentaje_participacion: b.participacion,
-                                lista_id: p.lista_id,
-                                nombre_lista: p.nombre_lista,
-                                votos: p.votos,
-                                votos_blanco: b.blanco,
-                                votos_nulos: b.nulos
-                            });
-                        }
-                    }
-
-                    const chunkSize = 250;
-                    for (let i = 0; i < allRows.length; i += chunkSize) {
-                        const chunk = allRows.slice(i, i + chunkSize);
-                        const pct = Math.min(100, Math.round(((i + chunk.length) / allRows.length) * 100));
-                        progressEl.innerText = `⏳ Guardando en Supabase (${pct}%)...`;
-                        const { error: errIns } = await supabaseClient.from('resultados_mesas').insert(chunk);
-                        if (errIns) throw new Error(errIns.message);
-                    }
-
-                    descartarImportacionEnMemoria(false);
-                    statusEl.innerText = `✓ ¡Escrutinio ${anioDetectado} guardado completo (${bloques.length} bloques / ${allRows.length} registros)!`;
-                    alert(`¡Éxito total! Se cargaron los ${bloques.length} bloques de las Elecciones Legislativas ${anioDetectado} (Senadores y Diputados) en el tablero.`);
-                } catch (err) {
-                    alert("❌ Error al guardar el escrutinio 2025: " + err.message);
-                    statusEl.innerText = "⚠️ Error al guardar en Supabase.";
-                } finally {
-                    progressEl.classList.add('hidden');
-                    progressEl.innerText = "";
-                }
-            } else {
-                statusEl.innerText = `✓ Escrutinio ${anioDetectado} leído (${bloques.length} bloques listos). Total Provincial cargado en vista previa.`;
-            }
-        }
-
-        function extraerTextoPlanoDesdeBinario(arrayBuffer) {
-            const bytes = new Uint8Array(arrayBuffer);
-            const latin1 = new TextDecoder("latin1").decode(bytes);
-            const trozos = latin1.match(/[A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9\s\.\,\-\/\(\)%:|]{3,}/g) || [];
-            return trozos
-                .map(t => t.replace(/\s+/g, " ").trim())
-                .filter(t => t.length >= 2)
-                .join("\n");
-        }
-
-        function rescatarDesdeTextoOAlerta(arrayBuffer, fileName, mensajeError) {
-            const textoRescatado = extraerTextoPlanoDesdeBinario(arrayBuffer);
-            try {
-                procesarTextoEscrutinioPlano(textoRescatado, fileName);
-                document.getElementById('admin-status').innerText =
-                    `⚠️ Rescate de texto aplicado en "${fileName}". Verificá las filas en la vista previa antes de guardar.`;
-            } catch (_) {
-                alert(mensajeError);
-                document.getElementById('admin-status').innerText = "⚠️ No se pudo leer la planilla.";
-            }
-        }
-
-        async function procesarExcelCNE(arrayBuffer, fileName = "Planilla") {
-            if (typeof XLSX === 'undefined') {
-                alert("Error: No se cargó la librería XLSX. Revisá tu conexión a internet.");
-                return;
-            }
-
-            let workbook = null;
-            try {
-                workbook = XLSX.read(arrayBuffer, { type: 'array' });
-            } catch (errXlsx) {
-                console.warn("XLSX.read falló, intentando rescate de texto:", errXlsx.message);
-                rescatarDesdeTextoOAlerta(
-                    arrayBuffer,
-                    fileName,
-                    "No se pudo interpretar el archivo .xls directamente. Probá guardarlo o exportarlo como .xlsx o .ods."
-                );
-                return;
-            }
-
-            if (!workbook || !workbook.SheetNames || workbook.SheetNames.length === 0) {
-                rescatarDesdeTextoOAlerta(
-                    arrayBuffer,
-                    fileName,
-                    "El archivo no contiene hojas de cálculo legibles."
-                );
-                return;
-            }
-
-            if (workbook.SheetNames.includes('Resumen Provincial') && workbook.SheetNames.includes('GOB por Localidad')) {
-                await procesarExcelConsolidadoProvincial(workbook);
-                return;
-            }
-
-            const hojasNorm = workbook.SheetNames.map(s => normalizarTexto(s));
-            if (hojasNorm.includes('senadores') && hojasNorm.includes('diputados')) {
-                await procesarExcelLegislativas2025(workbook, fileName);
-                return;
-            }
-
-            const firstSheetName = workbook.SheetNames[0];
-            const sheet = workbook.Sheets[firstSheetName];
-            const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "" });
-
+        // Extrae estructura de una planilla CNE (desde rows ya parseadas) sin tocar todavía la UI
+        function extraerDatosPlanillaCNE(rows, fileName = "Planilla") {
             let anioDetectado = null;
             let seccionDetectada = "";
             let localidadDetectada = detectarLocalidadEnTitulo(rows) || "";
             let participacionDetectada = "";
-            let mesasDetectadas = "";
+            let mesasEsc = 0;
+            let mesasTot = 0;
+            let inscriptosDetectados = 0;
             let tipoDetectado = null;
             let categoriaMetaDetectada = null;
 
@@ -2032,17 +1858,15 @@
             let colVotosFallback = -1;
 
             for (let i = 0; i < rows.length; i++) {
-                const row = rows[i].map(c => String(c).trim());
+                const row = rows[i].map(c => String(c ?? "").trim());
                 const rowJoined = row.join(" ").toUpperCase();
 
                 if (/\bCONVENCIONAL(ES)?\s+CONSTITUYENTE(S)?\b/i.test(rowJoined)) {
                     tipoDetectado = TIPO_CONVENCIONALES_2026;
                 } else if (/\bELECCI[OÓ]N(ES)?\s+GENERALES?\b/i.test(rowJoined)) {
                     tipoDetectado = "General";
-                } else if (/\bPRIMARIAS\b/i.test(rowJoined) || (/\bP\.?\s*A\.?\s*S\.?\s*O\.?\b/.test(rowJoined) && !/\bPASO\s+(CHACABUCO|FLORES|CORDOVA|CORDOBA|DE\s+LOS|DEL|GRANDE|HONDO|SECO|VIEJO)\b/i.test(rowJoined))) {
-                    if (/\bPRIMARIAS\b/i.test(rowJoined) || /P\.A\.S\.O/i.test(rowJoined) || /\bELECCI[OÓ]N(ES)?\s+PASO\b/i.test(rowJoined)) {
-                        tipoDetectado = "PASO";
-                    }
+                } else if (/\bPRIMARIAS\b/i.test(rowJoined) || /P\.A\.S\.O/i.test(rowJoined) || /\bELECCI[OÓ]N(ES)?\s+PASO\b/i.test(rowJoined)) {
+                    tipoDetectado = "PASO";
                 }
 
                 const matchFecha = rowJoined.match(/FECHA\s+ELECCI[OÓ]N:\s*\d{1,2}\/\d{1,2}\/(\d{4})/i);
@@ -2057,8 +1881,11 @@
                     if (cellNorm.includes("localidad electoral") && nextVal) {
                         localidadDetectada = extraerNombreTrasGuion(nextVal);
                     }
-                    if (cellNorm.includes("seccion electoral") && nextVal) {
+                    if ((cellNorm.includes("seccion electoral") || cellNorm === "departamento" || cellNorm === "seccion") && nextVal) {
                         seccionDetectada = extraerNombreTrasGuion(nextVal);
+                    }
+                    if (cellNorm === "total inscriptos" && nextVal) {
+                        inscriptosDetectados = limpiarNumeroEntero(nextVal);
                     }
                     if (cellNorm.includes("cargo") && nextVal) {
                         const catCargo = mapearHeaderCategoria(nextVal);
@@ -2069,14 +1896,17 @@
                         if (typeof rows[i][c + 1] === 'number' && rows[i][c + 1] <= 1) {
                             val = (rows[i][c + 1] * 100).toFixed(2).replace(".", ",") + "%";
                         } else if (!String(val).includes("%")) {
-                            val = String(val) + "%";
+                            val = String(val).replace(".", ",") + "%";
+                        } else {
+                            val = String(val).replace(".", ",");
                         }
                         participacionDetectada = val;
                     }
                     if ((cellNorm.includes("normal (padron") || cellNorm === "mesas") && nextVal) {
                         const numMesas = parseInt(nextVal.replace(/[^\d]/g, ""), 10);
                         if (!isNaN(numMesas) && numMesas > 0) {
-                            mesasDetectadas = `${numMesas} / ${numMesas}`;
+                            mesasEsc = numMesas;
+                            mesasTot = numMesas;
                         }
                     }
                 }
@@ -2110,7 +1940,7 @@
                         } else if (!esPorcentaje) {
                             const code = mapearHeaderCategoria(cellText);
                             if (code) {
-                                columnasCategorias.push({ colIdx: c, code: code, label: cellText });
+                                columnasCategorias.push({ colIdx: c, code: code, label: cellText.trim() });
                             }
                         }
                     }
@@ -2127,12 +1957,7 @@
             }
 
             if (headerRowIdx === -1 || columnasCategorias.length === 0) {
-                rescatarDesdeTextoOAlerta(
-                    arrayBuffer,
-                    fileName,
-                    "No se reconocieron los encabezados del archivo. Asegurate de que tenga columnas como 'Agrupación Política' o 'Partidos Políticos y Alianzas' y las categorías."
-                );
-                return;
+                return null;
             }
 
             let resultadosPorCategoria = {};
@@ -2150,9 +1975,7 @@
                 const nroRaw = colNro !== -1 ? String(rows[i][colNro] ?? "").trim() : "";
                 const nombreRaw = String(rows[i][colNombre] ?? "").trim();
 
-                if (!nombreRaw) {
-                    continue;
-                }
+                if (!nombreRaw) continue;
 
                 const nombreNorm = normalizarTexto(nombreRaw);
                 if (nombreNorm === "votos" || nombreNorm === "voto" || nombreNorm.startsWith("votos general") || nombreNorm.startsWith("votos validos") || nombreNorm.startsWith("votos afirmativos")) {
@@ -2183,54 +2006,132 @@
                 });
             }
 
-            if (anioDetectado) {
+            const deptoDetectado = normalizarNombreDepartamentoRN(seccionDetectada || localidadDetectada || fileName);
+
+            return {
+                fileName,
+                anioDetectado,
+                tipoDetectado,
+                seccionDetectada,
+                localidadDetectada,
+                deptoDetectado,
+                participacionDetectada,
+                mesasEsc,
+                mesasTot,
+                inscriptosDetectados,
+                columnasCategorias,
+                resultadosPorCategoria
+            };
+        }
+
+        function leerWorkbookOPlanilla(arrayBuffer) {
+            let workbook = null;
+            if (typeof XLSX !== 'undefined') {
+                try {
+                    workbook = XLSX.read(arrayBuffer, { type: 'array' });
+                } catch (_) {
+                    workbook = null;
+                }
+            }
+            if (workbook && workbook.SheetNames && workbook.SheetNames.length > 0) {
+                const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+                const rows = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: "" });
+                return { workbook, rows };
+            }
+            // Fallback BIFF8 nativo para .xls de la CNE (JasperReports)
+            const biffRows = leerFilasDesdeBIFF8(arrayBuffer);
+            if (biffRows && biffRows.length > 0) {
+                return { workbook: null, rows: biffRows };
+            }
+            return { workbook: null, rows: null };
+        }
+
+        async function procesarLoteArchivosPlanilla(files) {
+            const parsedList = [];
+            for (const file of files) {
+                const buf = await file.arrayBuffer();
+                const { workbook, rows } = leerWorkbookOPlanilla(buf);
+                if (!rows) {
+                    alert(`No se pudo leer el archivo "${file.name}".`);
+                    continue;
+                }
+                const parsed = extraerDatosPlanillaCNE(rows, file.name);
+                if (!parsed) {
+                    alert(`No se reconocieron encabezados electorales en "${file.name}".`);
+                    continue;
+                }
+                parsedList.push(parsed);
+            }
+
+            if (parsedList.length === 0) return;
+
+            // Configurar año y tipo de elección en base al primer archivo
+            const p0 = parsedList[0];
+            if (p0.anioDetectado) {
                 const selYear = document.getElementById('admin-year');
-                if (Array.from(selYear.options).some(o => o.value === anioDetectado)) {
-                    selYear.value = anioDetectado;
+                if (Array.from(selYear.options).some(o => o.value === p0.anioDetectado)) {
+                    selYear.value = p0.anioDetectado;
+                }
+            }
+            actualizarTiposEleccionAdmin();
+            if (p0.tipoDetectado) {
+                document.getElementById('admin-election-kind').value = p0.tipoDetectado;
+                actualizarOpcionesCategoriaAdmin();
+                actualizarDivisionTerritorialAdmin();
+            }
+
+            // Si son archivos departamentales (o >1 archivo), sumarlos automáticamente al Consolidador de Circuitos
+            let deptosCargados = 0;
+            for (const item of parsedList) {
+                if (item.deptoDetectado) {
+                    const circuitoDest = MAPA_DEPTO_A_CIRCUITO_RN[item.deptoDetectado] || "Valle Inferior";
+                    guardarDepartamentoEnAcumulador({
+                        depto: item.deptoDetectado,
+                        circuito: circuitoDest,
+                        mesasEsc: item.mesasEsc,
+                        mesasTot: item.mesasTot,
+                        inscriptos: item.inscriptosDetectados,
+                        partPct: parsearPorcentajeFloat(item.participacionDetectada),
+                        categoriasMap: item.resultadosPorCategoria
+                    });
+                    deptosCargados++;
                 }
             }
 
-            actualizarTiposEleccionAdmin();
-            if (tipoDetectado) {
-                document.getElementById('admin-election-kind').value = tipoDetectado;
-                actualizarOpcionesCategoriaAdmin();
-                actualizarDivisionTerritorialAdmin();
-            } else if (columnasCategorias.some(c => ["INT", "CON", "TDC", "COF", "VCF"].includes(c.code))) {
-                document.getElementById('admin-election-kind').value = "Provincial";
-                actualizarOpcionesCategoriaAdmin();
-                actualizarDivisionTerritorialAdmin();
+            if (deptosCargados > 0) {
+                renderCircuitosAcumulados();
+                const primerCircuito = MAPA_DEPTO_A_CIRCUITO_RN[parsedList.find(x => x.deptoDetectado).deptoDetectado];
+                cargarCircuitoCalculadoEnEditor(primerCircuito);
+                document.getElementById('admin-status').innerText =
+                    `✅ Se procesaron ${parsedList.length} archivo(s) (${deptosCargados} departamento/s sumado/s automáticamente). Revisá y guardá los Circuitos Generales.`;
+            } else {
+                // Archivo individual sin departamento (localidad puntual)
+                aplicarPlanillaIndividualAEditor(p0);
             }
+        }
 
-            if (localidadDetectada) {
-                document.getElementById('admin-locality').value = localidadDetectada;
+        function aplicarPlanillaIndividualAEditor(parsed) {
+            if (parsed.localidadDetectada) {
+                document.getElementById('admin-locality').value = parsed.localidadDetectada;
                 document.getElementById('admin-entity-type').value = "Municipio";
-                const circMapeado = MAPA_LOCALIDAD_CIRCUITO_RN[normalizarTexto(localidadDetectada)];
+                const circMapeado = MAPA_LOCALIDAD_CIRCUITO_RN[normalizarTexto(parsed.localidadDetectada)];
                 if (circMapeado && !esTipoConvencionalesAdmin(document.getElementById('admin-election-kind').value, document.getElementById('admin-year').value)) {
                     document.getElementById('admin-circuit').value = circMapeado;
                 }
             }
-
-            if (seccionDetectada) {
-                const seccionNorm = normalizarTexto(seccionDetectada);
-                const selDept = document.getElementById('admin-circuit');
-                const optDept = Array.from(selDept.options).find(o => {
-                    const oNorm = normalizarTexto(o.value);
-                    return oNorm === seccionNorm || oNorm.includes(seccionNorm) || seccionNorm.includes(oNorm);
-                });
-                if (optDept) {
-                    selDept.value = optDept.value;
-                }
+            if (parsed.mesasTot > 0) {
+                document.getElementById('admin-mesas').value = `${parsed.mesasEsc} / ${parsed.mesasTot}`;
+            }
+            if (parsed.participacionDetectada) {
+                document.getElementById('admin-participacion').value = parsed.participacionDetectada;
             }
 
-            if (mesasDetectadas) document.getElementById('admin-mesas').value = mesasDetectadas;
-            if (participacionDetectada) document.getElementById('admin-participacion').value = participacionDetectada;
-
             importacionEnMemoria = {
-                fileName,
-                categorias: resultadosPorCategoria
+                fileName: parsed.fileName,
+                categorias: parsed.resultadosPorCategoria
             };
 
-            const primeraCat = columnasCategorias[0].code;
+            const primeraCat = parsed.columnasCategorias[0].code;
             const selCat = document.getElementById('admin-election-type');
             if (Array.from(selCat.options).some(o => o.value === primeraCat)) {
                 selCat.value = primeraCat;
@@ -2240,433 +2141,36 @@
             mostrarCategoriaDesdeMemoria(primeraCat);
         }
 
-        async function extraerTextoDeODT(arrayBuffer) {
-            if (typeof JSZip === 'undefined') {
-                throw new Error("No se cargó la librería JSZip para leer archivos .odt.");
-            }
-            const zip = await JSZip.loadAsync(arrayBuffer);
-            const contentFile = zip.file("content.xml");
-            if (!contentFile) {
-                throw new Error("El archivo .odt no contiene content.xml.");
-            }
-            const xmlText = await contentFile.async("string");
-            const parser = new DOMParser();
-            const xmlDoc = parser.parseFromString(xmlText, "application/xml");
-
-            const lineas = [];
-            const root = xmlDoc.documentElement;
-
-            function caminarNodo(node, bufferFila = null) {
-                if (!node) return;
-                if (node.nodeType === Node.TEXT_NODE) {
-                    const txt = node.nodeValue || "";
-                    if (txt.trim() && bufferFila) {
-                        bufferFila.push(txt.trim());
-                    }
-                    return;
-                }
-                if (node.nodeType !== Node.ELEMENT_NODE) return;
-
-                const localName = node.localName || (node.nodeName || "").split(":").pop();
-                if (localName === "tab") {
-                    if (bufferFila) bufferFila.push("  ");
-                    return;
-                }
-                if (localName === "line-break" || localName === "s") {
-                    if (bufferFila) bufferFila.push(" ");
-                    return;
-                }
-
-                if (localName === "table-row") {
-                    const celdas = [];
-                    for (const child of Array.from(node.childNodes)) {
-                        const cName = child.localName || (child.nodeName || "").split(":").pop();
-                        if (cName === "table-cell" || cName === "covered-table-cell") {
-                            const partesCelda = [];
-                            caminarNodo(child, partesCelda);
-                            const txtCelda = partesCelda.join(" ").replace(/\s+/g, " ").trim();
-                            if (txtCelda) celdas.push(txtCelda);
-                        }
-                    }
-                    if (celdas.length > 0) {
-                        lineas.push(celdas.join(" | "));
-                    }
-                    return;
-                }
-
-                if ((localName === "p" || localName === "h") && !bufferFila) {
-                    const partes = [];
-                    for (const child of Array.from(node.childNodes)) {
-                        caminarNodo(child, partes);
-                    }
-                    const texto = partes.join(" ").replace(/\s+/g, " ").trim();
-                    if (texto) lineas.push(texto);
-                    return;
-                }
-
-                for (const child of Array.from(node.childNodes)) {
-                    caminarNodo(child, bufferFila);
-                }
-            }
-
-            caminarNodo(root, null);
-            return lineas.join("\n");
-        }
-
-        function asegurarPdfJsCargado() {
-            if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
-            if (pdfJsPromise) return pdfJsPromise;
-
-            pdfJsPromise = new Promise((resolve, reject) => {
-                const script = document.createElement("script");
-                script.src = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
-                script.onload = () => {
-                    if (window.pdfjsLib) {
-                        window.pdfjsLib.GlobalWorkerOptions.workerSrc =
-                            "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-                        resolve(window.pdfjsLib);
-                    } else {
-                        reject(new Error("No se pudo inicializar PDF.js."));
-                    }
-                };
-                script.onerror = () => reject(new Error("Error al descargar PDF.js."));
-                document.head.appendChild(script);
-            });
-
-            return pdfJsPromise;
-        }
-
-        async function extraerTextoDePDF(arrayBuffer) {
-            const pdfjsLib = await asegurarPdfJsCargado();
-            const loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(arrayBuffer) });
-            const pdf = await loadingTask.promise;
-            const todasLasLineas = [];
-
-            for (let p = 1; p <= pdf.numPages; p++) {
-                const page = await pdf.getPage(p);
-                const textContent = await page.getTextContent();
-                const itemsByY = [];
-
-                for (const item of textContent.items) {
-                    if (!item.str || !item.str.trim()) continue;
-                    const x = item.transform ? item.transform[4] : 0;
-                    const y = item.transform ? Math.round(item.transform[5]) : 0;
-                    let fila = itemsByY.find(f => Math.abs(f.y - y) <= 4);
-                    if (!fila) {
-                        fila = { y, items: [] };
-                        itemsByY.push(fila);
-                    }
-                    fila.items.push({ x, str: item.str.trim() });
-                }
-
-                itemsByY.sort((a, b) => b.y - a.y);
-                for (const fila of itemsByY) {
-                    fila.items.sort((a, b) => a.x - b.x);
-                    const linea = fila.items.map(i => i.str).join(" ").replace(/\s+/g, " ").trim();
-                    if (linea) todasLasLineas.push(linea);
-                }
-            }
-
-            return todasLasLineas.join("\n");
-        }
-
-        function extraerVotosDesdeCelda(valorRaw) {
-            if (typeof valorRaw === "number") return Math.round(valorRaw);
-            const str = String(valorRaw || "").trim();
-            if (!str) return null;
-            if (/^\d{1,3}[,\.]\d{1,2}\s*%?$/.test(str) && !/\d{1,3}(?:\.\d{3})+/.test(str)) {
-                return null;
-            }
-            const sinParentesis = str.replace(/\([^)]*\)/g, " ").trim();
-            const matchNum = sinParentesis.match(/(\d{1,3}(?:[\.,]\d{3})+|\d+)/);
-            if (!matchNum) return null;
-            return parseInt(matchNum[1].replace(/[^\d]/g, ""), 10) || 0;
-        }
-
-        function procesarTextoEscrutinioPlano(textoPlano, fileName = "Documento") {
-            const lineas = String(textoPlano || "")
-                .split(/\r?\n/)
-                .map(l => l.replace(/\u00a0/g, " ").trim())
-                .filter(Boolean);
-
-            if (lineas.length === 0) {
-                throw new Error("El archivo no contiene texto legible.");
-            }
-
-            const textoUnido = lineas.join(" ");
-            const textoNorm = normalizarTexto(textoUnido);
-
-            let anioDetectado = null;
-            const matchAnio = textoUnido.match(/\b(201[5-9]|202[0-9])\b/);
-            if (matchAnio) anioDetectado = matchAnio[1];
-
-            let mesasEscrutadas = null;
-            let mesasTotales = null;
-            const matchMesasSlash = textoUnido.match(/mesas\s+escrutadas[^0-9]*([\d\.]+)\s*\/\s*([\d\.]+)/i);
-            if (matchMesasSlash) {
-                mesasEscrutadas = limpiarNumeroEntero(matchMesasSlash[1]);
-                mesasTotales = limpiarNumeroEntero(matchMesasSlash[2]);
-            } else {
-                const matchEscrutadas = textoUnido.match(/mesas\s+escrutadas[^0-9]*([\d\.]+)/i);
-                const matchTotalMesas = textoUnido.match(/total\s+de\s+mesas[^0-9]*([\d\.]+)/i);
-                if (matchEscrutadas) mesasEscrutadas = limpiarNumeroEntero(matchEscrutadas[1]);
-                if (matchTotalMesas) mesasTotales = limpiarNumeroEntero(matchTotalMesas[1]);
-            }
-
-            let participacionDetectada = "";
-            const matchPart = textoUnido.match(/electores[^0-9]*[\d\.]+\s*\(\s*(\d{1,3}[,\.]\d{1,2})\s*%\s*\)/i)
-                || textoUnido.match(/participaci[oó]n[^0-9]*(\d{1,3}[,\.]\d{1,2})\s*%/i)
-                || textoUnido.match(/\(\s*(\d{1,3}[,\.]\d{1,2})\s*%\s*\)/);
-            if (matchPart) {
-                participacionDetectada = matchPart[1].replace(".", ",") + "%";
-            }
-
-            const parties = [];
-            let votosBlanco = 0;
-            let votosNulos = 0;
-
-            for (let i = 0; i < lineas.length; i++) {
-                const linea = lineas[i];
-                const lineaNorm = normalizarTexto(linea);
-
-                if (
-                    lineaNorm === "resultados electorales" ||
-                    lineaNorm === "votos por partido" ||
-                    lineaNorm === "detalle por partido" ||
-                    lineaNorm.startsWith("partido / opcion") ||
-                    lineaNorm.startsWith("padron de electores") ||
-                    lineaNorm.startsWith("pedron de electores") ||
-                    lineaNorm.startsWith("total de mesas") ||
-                    lineaNorm.startsWith("mesas escrutadas") ||
-                    /^electores\s+[\d\.]+/.test(lineaNorm) ||
-                    lineaNorm.startsWith("votos recurridos") ||
-                    lineaNorm.startsWith("votos impugnados") ||
-                    lineaNorm.startsWith("total")
-                ) {
-                    continue;
-                }
-
-                let partidoNombre = "";
-                let votos = null;
-
-                if (linea.includes("|")) {
-                    const partes = linea.split("|").map(p => p.trim()).filter(Boolean);
-                    if (partes.length >= 2) {
-                        partidoNombre = partes[0];
-                        for (let c = 1; c < partes.length; c++) {
-                            const v = extraerVotosDesdeCelda(partes[c]);
-                            if (v !== null) {
-                                votos = v;
-                                break;
-                            }
-                        }
-                    }
-                } else {
-                    const matchFinal = linea.match(/^(.+?)\s{2,}(.+)$/)
-                        || linea.match(/^(.+?)\t+(.+)$/)
-                        || linea.match(/^(.+?)\s+(\d{1,3}(?:\.\d{3})+|\d+)(?:\s*\([^)]*\))?(?:\s+\d{1,3}[,\.]\d{1,2}\s*%)?$/);
-
-                    if (matchFinal) {
-                        partidoNombre = matchFinal[1].trim();
-                        votos = extraerVotosDesdeCelda(matchFinal[2].trim());
-                    } else if (i + 1 < lineas.length) {
-                        const siguiente = lineas[i + 1];
-                        const vSig = extraerVotosDesdeCelda(siguiente);
-                        if (vSig !== null && !/^[\d\.\s\(\)%]+$/.test(linea)) {
-                            partidoNombre = linea;
-                            votos = vSig;
-                            i++;
-                        }
-                    }
-                }
-
-                if (!partidoNombre || votos === null) continue;
-
-                const partidoNorm = normalizarTexto(partidoNombre);
-
-                if (partidoNorm.includes("blanco")) {
-                    votosBlanco = votos;
-                } else if (partidoNorm.includes("nulo")) {
-                    votosNulos = votos;
-                } else if (!partidoNorm.includes("recurrido") && !partidoNorm.includes("impugnado")) {
-                    parties.push({
-                        lista_id: parties.length + 1,
-                        nombre_lista: partidoNombre,
-                        votos
-                    });
-                }
-            }
-
-            if (parties.length === 0) {
-                throw new Error("No se detectaron filas de partidos y votos en el documento.");
-            }
-
-            if (anioDetectado) {
-                const selYear = document.getElementById('admin-year');
-                if (Array.from(selYear.options).some(o => o.value === anioDetectado)) {
-                    selYear.value = anioDetectado;
-                }
-            }
-
-            actualizarTiposEleccionAdmin();
-            const esConvBariloche = textoNorm.includes("convencional") && textoNorm.includes("bariloche");
-            if (esConvBariloche && String(document.getElementById('admin-year').value) === "2026") {
-                document.getElementById('admin-election-kind').value = TIPO_CONVENCIONALES_2026;
-                actualizarOpcionesCategoriaAdmin();
-                actualizarDivisionTerritorialAdmin();
-                document.getElementById('admin-locality').value = "San Carlos de Bariloche";
-                document.getElementById('admin-entity-type').value = "Municipio";
-                document.getElementById('admin-circuit').value = "Bariloche";
-                document.getElementById('admin-election-type').value = CODIGO_CAT_CONVENCIONALES_2026;
-            }
-
-            if (mesasEscrutadas !== null && mesasTotales !== null) {
-                document.getElementById('admin-mesas').value = `${mesasEscrutadas} / ${mesasTotales}`;
-            } else if (mesasEscrutadas !== null) {
-                document.getElementById('admin-mesas').value = `${mesasEscrutadas} / ${mesasEscrutadas}`;
-            }
-
-            if (participacionDetectada) {
-                document.getElementById('admin-participacion').value = participacionDetectada;
-            }
-
-            const catActiva = normalizarCodigoCategoriaAdmin(document.getElementById('admin-election-type').value) || CODIGO_CAT_CONVENCIONALES_2026;
-            const labelCatActiva = document.getElementById('admin-election-type').selectedOptions?.[0]?.text || catActiva;
-
-            importacionEnMemoria = {
-                fileName,
-                categorias: {
-                    [catActiva]: {
-                        code: catActiva,
-                        label: labelCatActiva,
-                        parties,
-                        blanco: votosBlanco,
-                        nulos: votosNulos
-                    }
-                }
-            };
-
-            actualizarBannerVistaPrevia();
-            mostrarCategoriaDesdeMemoria(catActiva);
-        }
-
         async function handleSmartUpload(event) {
-            const file = event.target.files[0];
-            if (!file) return;
+            const files = Array.from(event.target.files || []);
+            if (files.length === 0) return;
 
+            document.getElementById('admin-status').innerText = `⏳ Leyendo ${files.length} archivo(s)...`;
+
+            const todosPlanillas = files.every(f => /\.(xls|xlsx|ods)$/i.test(f.name));
+            if (todosPlanillas) {
+                try {
+                    await procesarLoteArchivosPlanilla(files);
+                } catch (err) {
+                    alert("Error al leer las planillas: " + err.message);
+                } finally {
+                    event.target.value = "";
+                }
+                return;
+            }
+
+            const file = files[0];
             const fileName = file.name.toLowerCase();
-            document.getElementById('admin-status').innerText = `⏳ Leyendo archivo "${file.name}"...`;
 
             if (file.type.startsWith('image/') || /\.(png|jpe?g|webp)$/i.test(fileName)) {
                 descartarImportacionEnMemoria(false);
                 await procesarImagenCaptura(file);
+                event.target.value = "";
                 return;
             }
 
-            if (fileName.endsWith('.odt')) {
-                descartarImportacionEnMemoria(false);
-                const reader = new FileReader();
-                reader.onload = async function(e) {
-                    try {
-                        const textoODT = await extraerTextoDeODT(e.target.result);
-                        procesarTextoEscrutinioPlano(textoODT, file.name);
-                    } catch (err) {
-                        alert("Error al leer el archivo .odt: " + err.message);
-                        document.getElementById('admin-status').innerText = "⚠️ Error al leer el archivo .odt.";
-                    } finally {
-                        event.target.value = "";
-                    }
-                };
-                reader.readAsArrayBuffer(file);
-                return;
-            }
-
-            if (fileName.endsWith('.pdf')) {
-                descartarImportacionEnMemoria(false);
-                const reader = new FileReader();
-                reader.onload = async function(e) {
-                    try {
-                        const textoPDF = await extraerTextoDePDF(e.target.result);
-                        procesarTextoEscrutinioPlano(textoPDF, file.name);
-                    } catch (err) {
-                        alert("Error al leer el archivo .pdf: " + err.message);
-                        document.getElementById('admin-status').innerText = "⚠️ Error al leer el archivo .pdf.";
-                    } finally {
-                        event.target.value = "";
-                    }
-                };
-                reader.readAsArrayBuffer(file);
-                return;
-            }
-
-            if (fileName.endsWith('.xls') || fileName.endsWith('.xlsx') || fileName.endsWith('.ods')) {
-                const reader = new FileReader();
-                reader.onload = async function(e) {
-                    try {
-                        await procesarExcelCNE(e.target.result, file.name);
-                    } catch (err) {
-                        alert("Error al leer la planilla: " + err.message);
-                    } finally {
-                        event.target.value = "";
-                    }
-                };
-                reader.readAsArrayBuffer(file);
-                return;
-            }
-
-            descartarImportacionEnMemoria(false);
-            const reader = new FileReader();
-            reader.readAsText(file, "UTF-8");
-            reader.onload = function(e) {
-                const lines = e.target.result.split(/\r\n|\n/).filter(l => l.trim() !== "");
-                if (lines.length < 2) { alert("El CSV está vacío."); return; }
-
-                const headers = lines[0].split(',').map(h => h.trim().toLowerCase());
-                const idxClase = headers.indexOf('clase_candidatura');
-                const idxIdCand = headers.indexOf('id_candidatura');
-                const idxDescCand = headers.indexOf('descripcion_candidatura');
-                const idxVotos = headers.indexOf('cant_votos');
-                
-                const idxPart = headers.findIndex(h => h.includes('participacion') || h.includes('part'));
-                const idxMesas = headers.findIndex(h => h.includes('mesa') || h.includes('escrutad') || h.includes('procesad'));
-
-                let rawParties = [];
-                let blancoVotos = 0;
-                let nulosVotos = 0;
-                let porcentajePartCSV = "0.00%";
-                let mesasCSV = "0";
-
-                for (let i = 1; i < lines.length; i++) {
-                    let cols = lines[i].split(',').map(c => c.trim().replace(/^["']|["']$/g, ''));
-                    if (cols.length < headers.length) continue;
-
-                    if (idxPart !== -1 && cols[idxPart]) porcentajePartCSV = cols[idxPart];
-                    if (idxMesas !== -1 && cols[idxMesas]) mesasCSV = cols[idxMesas];
-
-                    let clase = idxClase !== -1 ? cols[idxClase].toLowerCase() : "";
-                    let desc = idxDescCand !== -1 ? cols[idxDescCand].toLowerCase() : "";
-                    let votos = idxVotos !== -1 ? (parseInt(cols[idxVotos]) || 0) : 0;
-
-                    if (clase === 'blanco' || desc.includes('blanco')) {
-                        blancoVotos += votos;
-                    } else if (clase === 'nulo' || clase === 'nulos' || desc.includes('nulo') || desc.includes('impugnado')) {
-                        nulosVotos += votos;
-                    } else if (clase === 'lista' || clase === 'candidatura' || !clase) {
-                        let idC = idxIdCand !== -1 ? cols[idxIdCand] : i;
-                        let dC = idxDescCand !== -1 ? cols[idxDescCand] : "Lista " + i;
-                        if (!dC.toLowerCase().includes('blanco') && !dC.toLowerCase().includes('nulo')) {
-                            rawParties.push({ id: idC, name: dC, votos: votos });
-                        }
-                    }
-                }
-
-                document.getElementById('admin-mesas').value = mesasCSV;
-                document.getElementById('admin-participacion').value = porcentajePartCSV;
-                document.getElementById('admin-subvalidos').value = `Blanco: ${blancoVotos} | Nulos: ${nulosVotos}`;
-
-                renderPartiesRows(rawParties.map(p => ({ lista_id: p.id, nombre_lista: p.name, votos: p.votos })));
-                document.getElementById('admin-status').innerText = "✓ CSV importado correctamente.";
-            };
+            alert("Para carga múltiple simultánea seleccioná archivos .xls, .xlsx o .ods.");
+            event.target.value = "";
         }
 
         window.addEventListener('paste', async (event) => {
@@ -2691,10 +2195,9 @@
             const tipoEntidad = document.getElementById('admin-entity-type').value;
             const categoria = normalizarCodigoCategoriaAdmin(document.getElementById('admin-election-type').value);
             const circuito_id = document.getElementById('admin-circuit').value;
-            const mesasBase = document.getElementById('admin-mesas').value.trim().replace(/\s*\[%\]\s*/g, "").trim() || "0 / 0";
+            const mesas = document.getElementById('admin-mesas').value.trim();
             const participacion = document.getElementById('admin-participacion').value.trim();
-            const { parties, blanco, nulos, esPorcentaje } = leerFilasActualesDelDOM();
-            const mesas = esPorcentaje ? `${mesasBase} [%]` : mesasBase;
+            const { parties, blanco, nulos } = leerFilasActualesDelDOM();
 
             if (!localidad) { alert("Por favor ingresa una localidad."); return; }
 
