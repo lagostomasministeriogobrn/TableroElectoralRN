@@ -1073,13 +1073,9 @@
                 alert("❌ Error al consultar departamentos en Supabase: " + error.message);
                 return;
             }
-            if (!data || data.length === 0) {
-                alert(`No se encontraron departamentos guardados para ${tipoEleccion} ${anio}.`);
-                return;
-            }
 
-            acumuladorDepartamentos = {};
-            data.forEach(row => {
+            (data || []).forEach(row => {
+                if (esTotalGeneral(row.localidad)) return;
                 const depto = normalizarNombreDepartamentoRN(row.localidad) || row.localidad.replace(/^Dpto\.\s*/i, "");
                 const circuito = MAPA_DEPTO_A_CIRCUITO_RN[depto] || row.circuito_id || "Valle Inferior";
                 const catCode = normalizarCodigoCategoriaAdmin(row.categoria) || "GOB";
@@ -1106,16 +1102,66 @@
                         parties: []
                     };
                 }
-                acumuladorDepartamentos[circuito][depto].categorias[catCode].parties.push({
-                    lista_id: row.lista_id,
-                    nombre_lista: row.nombre_lista,
-                    votos: row.votos || 0
-                });
+                const yaExiste = acumuladorDepartamentos[circuito][depto].categorias[catCode].parties
+                    .some(p => p.lista_id === row.lista_id && p.nombre_lista === row.nombre_lista);
+                if (!yaExiste) {
+                    acumuladorDepartamentos[circuito][depto].categorias[catCode].parties.push({
+                        lista_id: row.lista_id,
+                        nombre_lista: row.nombre_lista,
+                        votos: row.votos || 0
+                    });
+                }
             });
+
+            // Traer lo ya guardado en Alto Valle Centro (la parte de Roca) sin depender del nombre de localidad
+            const { data: avcData } = await supabaseClient
+                .from('resultados_mesas')
+                .select('*')
+                .eq('anio', anio)
+                .eq('tipo_eleccion', tipoEleccion)
+                .ilike('circuito_id', 'Alto Valle Centro')
+                .not('localidad', 'ilike', '%cuy%');
+
+            if (avcData && avcData.length > 0) {
+                if (!acumuladorDepartamentos["Alto Valle Centro"]) acumuladorDepartamentos["Alto Valle Centro"] = {};
+                if (!acumuladorDepartamentos["Alto Valle Centro"]["General Roca"]) {
+                    const { esc, tot } = parsearMesasPar(avcData[0].mesas_procesadas);
+                    acumuladorDepartamentos["Alto Valle Centro"]["General Roca"] = {
+                        depto: "General Roca",
+                        circuito: "Alto Valle Centro",
+                        mesasEsc: esc,
+                        mesasTot: tot,
+                        inscriptos: 0,
+                        partPct: parsearPorcentajeFloat(avcData[0].porcentaje_participacion),
+                        categorias: {}
+                    };
+                    avcData.forEach(row => {
+                        const catCode = normalizarCodigoCategoriaAdmin(row.categoria) || "GOB";
+                        if (!acumuladorDepartamentos["Alto Valle Centro"]["General Roca"].categorias[catCode]) {
+                            acumuladorDepartamentos["Alto Valle Centro"]["General Roca"].categorias[catCode] = {
+                                code: catCode,
+                                label: catCode,
+                                blanco: row.votos_blanco || 0,
+                                nulos: row.votos_nulos || 0,
+                                parties: []
+                            };
+                        }
+                        const yaExiste = acumuladorDepartamentos["Alto Valle Centro"]["General Roca"].categorias[catCode].parties
+                            .some(p => p.lista_id === row.lista_id && p.nombre_lista === row.nombre_lista);
+                        if (!yaExiste) {
+                            acumuladorDepartamentos["Alto Valle Centro"]["General Roca"].categorias[catCode].parties.push({
+                                lista_id: row.lista_id,
+                                nombre_lista: row.nombre_lista,
+                                votos: row.votos || 0
+                            });
+                        }
+                    });
+                }
+            }
 
             renderCircuitosAcumulados();
             document.getElementById('admin-status').innerText =
-                `🔄 Circuitos reconstruidos desde los departamentos guardados en Supabase (${tipoEleccion} ${anio}).`;
+                `🔄 Circuitos reconstruidos y combinados (${tipoEleccion} ${anio}).`;
         }
 
         function limpiarAcumuladorDepartamentos() {
@@ -2024,7 +2070,6 @@
                 });
             }
 
-            // Buscar departamento por prioridad: Sección Electoral -> Localidad -> Nombre de archivo -> Encabezado de filas
             let deptoDetectado = normalizarNombreDepartamentoRN(seccionDetectada)
                 || normalizarNombreDepartamentoRN(localidadDetectada)
                 || normalizarNombreDepartamentoRN(fileName);
