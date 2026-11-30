@@ -148,13 +148,13 @@
                             <option value="Pichi Mahuida">Pichi Mahuida (→ Valle Medio)</option>
                             <option value="Bariloche">Bariloche (→ Circuito Andino)</option>
                             <option value="Ñorquincó">Ñorquincó (→ Circuito Andino)</option>
+                            <option value="Pilcaniyeu">Pilcaniyeu (→ Circuito Andino)</option>
                             <option value="San Antonio">San Antonio (→ Circuito Atlántico)</option>
-                            <option value="Valcheta">Valcheta (→ Línea Sur)</option>
+                            <option value="Valcheta">Valcheta (→ Circuito Atlántico)</option>
                             <option value="Nueve de Julio">Nueve de Julio (→ Línea Sur)</option>
                             <option value="Veinticinco de Mayo">Veinticinco de Mayo (→ Línea Sur)</option>
-                            <option value="Pilcaniyeu">Pilcaniyeu (→ Línea Sur)</option>
-                            <option value="El Cuy">El Cuy (→ Línea Sur)</option>
-                            <option value="General Roca">General Roca (→ Alto Valle)</option>
+                            <option value="El Cuy">El Cuy (→ Alto Valle Centro)</option>
+                            <option value="General Roca">General Roca (→ Alto Valle Este / Centro / Oeste)</option>
                         </select>
                     </div>
 
@@ -166,6 +166,7 @@
                             <option value="Circuito Andino">Circuito Andino</option>
                             <option value="Circuito Atlántico">Circuito Atlántico</option>
                             <option value="Línea Sur">Línea Sur</option>
+                            <option value="Alto Valle">Alto Valle (Este / Centro / Oeste)</option>
                             <option value="Alto Valle Centro">Alto Valle Centro</option>
                             <option value="Alto Valle Este">Alto Valle Este</option>
                             <option value="Alto Valle Oeste">Alto Valle Oeste</option>
@@ -339,22 +340,23 @@
             "Pichi Mahuida": "Valle Medio",
             "Bariloche": "Circuito Andino",
             "Ñorquincó": "Circuito Andino",
+            "Pilcaniyeu": "Circuito Andino",
             "San Antonio": "Circuito Atlántico",
-            "Valcheta": "Línea Sur",
+            "Valcheta": "Circuito Atlántico",
             "Nueve de Julio": "Línea Sur",
             "Veinticinco de Mayo": "Línea Sur",
-            "Pilcaniyeu": "Línea Sur",
-            "El Cuy": "Línea Sur",
-            "General Roca": "Alto Valle Centro"
+            "El Cuy": "Alto Valle Centro",
+            "General Roca": "Alto Valle"
         };
 
         const DEPTOS_ESPERADOS_POR_CIRCUITO = {
             "Valle Inferior": ["Adolfo Alsina", "Conesa"],
             "Valle Medio": ["Avellaneda", "Pichi Mahuida"],
-            "Circuito Andino": ["Bariloche", "Ñorquincó"],
-            "Circuito Atlántico": ["San Antonio"],
-            "Línea Sur": ["Valcheta", "Nueve de Julio", "Veinticinco de Mayo", "Pilcaniyeu", "El Cuy"],
-            "Alto Valle Centro": ["General Roca"],
+            "Circuito Andino": ["Bariloche", "Ñorquincó", "Pilcaniyeu"],
+            "Circuito Atlántico": ["San Antonio", "Valcheta"],
+            "Línea Sur": ["Nueve de Julio", "Veinticinco de Mayo"],
+            "Alto Valle": ["General Roca"],
+            "Alto Valle Centro": ["General Roca", "El Cuy"],
             "Alto Valle Este": ["General Roca"],
             "Alto Valle Oeste": ["General Roca"]
         };
@@ -421,6 +423,7 @@
 
         const circuitosProvinciales = [
             "Provincial",
+            "Alto Valle",
             "Alto Valle Centro",
             "Alto Valle Este",
             "Alto Valle Oeste",
@@ -441,7 +444,7 @@
             "puerto de sae": "Circuito Atlántico",
             "puerto de san antonio este": "Circuito Atlántico",
             "sierra grande": "Circuito Atlántico",
-            "valcheta": "Línea Sur",
+            "valcheta": "Circuito Atlántico",
             "sierra colorada": "Línea Sur",
             "ramos mexia": "Línea Sur",
             "ministro ramos mexia": "Línea Sur",
@@ -449,7 +452,7 @@
             "los menucos": "Línea Sur",
             "ingeniero jacobacci": "Línea Sur",
             "comallo": "Línea Sur",
-            "pilcaniyeu": "Línea Sur",
+            "pilcaniyeu": "Circuito Andino",
             "norquinco": "Circuito Andino",
             "san carlos de bariloche": "Circuito Andino",
             "bariloche": "Circuito Andino",
@@ -463,6 +466,7 @@
             "darwin": "Valle Medio",
             "pomona": "Valle Medio",
             "rio colorado": "Valle Medio",
+            "el cuy": "Alto Valle Centro",
             "general roca": "Alto Valle Centro",
             "allen": "Alto Valle Centro",
             "cervantes": "Alto Valle Centro",
@@ -659,11 +663,11 @@
             if (d.includes("mahuida")) return "Pichi Mahuida";
             if (d.includes("bariloche")) return "Bariloche";
             if (d.includes("norquinco")) return "Ñorquincó";
+            if (d.includes("pilcaniyeu")) return "Pilcaniyeu";
             if (d.includes("san antonio")) return "San Antonio";
             if (d.includes("valcheta")) return "Valcheta";
             if (d.includes("nueve de julio") || d.includes("9 de julio")) return "Nueve de Julio";
             if (d.includes("veinticinco de mayo") || d.includes("25 de mayo")) return "Veinticinco de Mayo";
-            if (d.includes("pilcaniyeu")) return "Pilcaniyeu";
             if (d.includes("el cuy") || d === "cuy") return "El Cuy";
             if (d.includes("general roca") || d === "roca") return "General Roca";
             return null;
@@ -1076,7 +1080,7 @@
             acumuladorDepartamentos = {};
             data.forEach(row => {
                 const depto = normalizarNombreDepartamentoRN(row.localidad) || row.localidad.replace(/^Dpto\.\s*/i, "");
-                const circuito = row.circuito_id || MAPA_DEPTO_A_CIRCUITO_RN[depto] || "Valle Inferior";
+                const circuito = MAPA_DEPTO_A_CIRCUITO_RN[depto] || row.circuito_id || "Valle Inferior";
                 const catCode = normalizarCodigoCategoriaAdmin(row.categoria) || "GOB";
 
                 if (!acumuladorDepartamentos[circuito]) acumuladorDepartamentos[circuito] = {};
@@ -1390,6 +1394,7 @@
             if (r.includes("alto valle centro")) return "Alto Valle Centro";
             if (r.includes("alto valle este")) return "Alto Valle Este";
             if (r.includes("alto valle oeste")) return "Alto Valle Oeste";
+            if (r === "alto valle") return "Alto Valle";
             if (r.includes("andino")) return "Circuito Andino";
             if (r.includes("atlantico")) return "Circuito Atlántico";
             if (r.includes("linea sur")) return "Línea Sur";
