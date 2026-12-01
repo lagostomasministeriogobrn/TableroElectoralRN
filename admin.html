@@ -1999,6 +1999,12 @@
                 };
             });
 
+            const esFormatoPASOConSubtotales = rows.slice(headerRowIdx + 1).some(r => {
+                const n = normalizarTexto(String(r[colNombre] ?? "").trim());
+                return n.startsWith("total ");
+            });
+            let agrupacionPASOActual = "";
+
             for (let i = headerRowIdx + 1; i < rows.length; i++) {
                 const nroRaw = colNro !== -1 ? String(rows[i][colNro] ?? "").trim() : "";
                 const nombreRaw = String(rows[i][colNombre] ?? "").trim();
@@ -2009,8 +2015,20 @@
                 if (nombreNorm === "votos" || nombreNorm === "voto" || nombreNorm.startsWith("votos general") || nombreNorm.startsWith("votos validos") || nombreNorm.startsWith("votos afirmativos")) {
                     continue;
                 }
-                if (nombreNorm.includes("totales") || nombreNorm === "total" || nombreNorm.startsWith("total ") || nombreNorm.includes("afirmativos")) {
+                if (nombreNorm === "totales" || nombreNorm === "total" || nombreNorm.startsWith("totales ") || nombreNorm.startsWith("total general") || nombreNorm.startsWith("total votos") || nombreNorm.includes("afirmativos")) {
                     break;
+                }
+
+                const esSubtotalAgrupacion = nombreNorm.startsWith("total ");
+                if (esSubtotalAgrupacion) {
+                    agrupacionPASOActual = "";
+                    continue;
+                }
+
+                const tieneVotosEnAlgunaCat = columnasCategorias.some(cat => String(rows[i][cat.colIdx] ?? "").trim() !== "");
+                if (!tieneVotosEnAlgunaCat && esFormatoPASOConSubtotales && !nombreNorm.includes("blanco") && !nombreNorm.includes("nulo") && !nombreNorm.includes("recurrido") && !nombreNorm.includes("impugnado")) {
+                    agrupacionPASOActual = nombreRaw;
+                    continue;
                 }
 
                 columnasCategorias.forEach(cat => {
@@ -2025,9 +2043,13 @@
                         bucket.nulos += votos;
                     } else if (cellStr !== "") {
                         const listaId = parsearListaId(nroRaw, bucket.parties.length + 1);
+                        let nombreFinal = nombreRaw;
+                        if (agrupacionPASOActual && !normalizarTexto(nombreRaw).includes(normalizarTexto(agrupacionPASOActual))) {
+                            nombreFinal = `${agrupacionPASOActual} - ${nombreRaw}`;
+                        }
                         bucket.parties.push({
                             lista_id: listaId,
-                            nombre_lista: nombreRaw,
+                            nombre_lista: nombreFinal,
                             votos: votos
                         });
                     }
