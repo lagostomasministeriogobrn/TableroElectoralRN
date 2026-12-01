@@ -153,7 +153,7 @@
                             <option value="Valcheta">Valcheta (→ Circuito Atlántico)</option>
                             <option value="Nueve de Julio">Nueve de Julio (→ Línea Sur)</option>
                             <option value="Veinticinco de Mayo">Veinticinco de Mayo (→ Línea Sur)</option>
-                            <option value="El Cuy">El Cuy (→ Alto Valle Centro)</option>
+                            <option value="El Cuy">El Cuy (→ Alto Valle / Alto Valle Centro)</option>
                             <option value="General Roca">General Roca (→ Alto Valle Este / Centro / Oeste)</option>
                         </select>
                     </div>
@@ -345,9 +345,17 @@
             "Valcheta": "Circuito Atlántico",
             "Nueve de Julio": "Línea Sur",
             "Veinticinco de Mayo": "Línea Sur",
-            "El Cuy": "Alto Valle Centro",
+            "El Cuy": "Alto Valle",
             "General Roca": "Alto Valle"
         };
+
+        function obtenerCircuitoDestinoDepto(depto, tipoEleccionOverride = null) {
+            const tipo = tipoEleccionOverride || document.getElementById('admin-election-kind')?.value || "Provincial";
+            if (depto === "El Cuy") {
+                return esEleccionNacional(tipo) ? "Alto Valle" : "Alto Valle Centro";
+            }
+            return MAPA_DEPTO_A_CIRCUITO_RN[depto] || "Valle Inferior";
+        }
 
         const DEPTOS_ESPERADOS_POR_CIRCUITO = {
             "Valle Inferior": ["Adolfo Alsina", "Conesa"],
@@ -355,7 +363,7 @@
             "Circuito Andino": ["Bariloche", "Ñorquinco", "Pilcaniyeu"],
             "Circuito Atlántico": ["San Antonio", "Valcheta"],
             "Línea Sur": ["Nueve de Julio", "Veinticinco de Mayo"],
-            "Alto Valle": ["General Roca"],
+            "Alto Valle": ["General Roca", "El Cuy"],
             "Alto Valle Centro": ["General Roca", "El Cuy"],
             "Alto Valle Este": ["General Roca"],
             "Alto Valle Oeste": ["General Roca"]
@@ -678,7 +686,7 @@
 
         function onDeptoSumadorChange() {
             const depto = document.getElementById('depto-sumador-select').value;
-            const circuitoSugerido = MAPA_DEPTO_A_CIRCUITO_RN[depto] || "Valle Inferior";
+            const circuitoSugerido = obtenerCircuitoDestinoDepto(depto);
             document.getElementById('depto-circuito-destino').value = circuitoSugerido;
         }
 
@@ -1081,7 +1089,7 @@
             acumuladorDepartamentos = {};
             data.forEach(row => {
                 const depto = normalizarNombreDepartamentoRN(row.localidad) || row.localidad.replace(/^Dpto\.\s*/i, "");
-                const circuito = MAPA_DEPTO_A_CIRCUITO_RN[depto] || row.circuito_id || "Valle Inferior";
+                const circuito = obtenerCircuitoDestinoDepto(depto, tipoEleccion) || row.circuito_id || "Valle Inferior";
                 const catCode = normalizarCodigoCategoriaAdmin(row.categoria) || "GOB";
 
                 if (!acumuladorDepartamentos[circuito]) acumuladorDepartamentos[circuito] = {};
@@ -1180,9 +1188,11 @@
             const valorPrevio = selectCirc.value;
 
             const esConv2026 = esTipoConvencionalesAdmin(tipoEleccion, anio);
+            const esNac = esEleccionNacional(tipoEleccion);
+            const subAltoValle = ["Alto Valle Centro", "Alto Valle Este", "Alto Valle Oeste"];
             const lista = esConv2026
                 ? ["Bariloche"]
-                : circuitosProvinciales;
+                : (esNac ? circuitosProvinciales.filter(c => !subAltoValle.includes(c)) : circuitosProvinciales);
 
             labelCirc.innerText = esConv2026
                 ? "Circuito / Sede"
@@ -2113,7 +2123,7 @@
             let deptosCargados = 0;
             for (const item of parsedList) {
                 if (item.deptoDetectado) {
-                    const circuitoDest = MAPA_DEPTO_A_CIRCUITO_RN[item.deptoDetectado] || "Valle Inferior";
+                    const circuitoDest = obtenerCircuitoDestinoDepto(item.deptoDetectado, p0.tipoDetectado);
                     guardarDepartamentoEnAcumulador({
                         depto: item.deptoDetectado,
                         circuito: circuitoDest,
@@ -2129,7 +2139,7 @@
 
             if (deptosCargados > 0) {
                 renderCircuitosAcumulados();
-                const primerCircuito = MAPA_DEPTO_A_CIRCUITO_RN[parsedList.find(x => x.deptoDetectado).deptoDetectado];
+                const primerCircuito = obtenerCircuitoDestinoDepto(parsedList.find(x => x.deptoDetectado).deptoDetectado, p0.tipoDetectado);
                 cargarCircuitoCalculadoEnEditor(primerCircuito);
                 document.getElementById('admin-status').innerText =
                     `✅ Se procesaron ${parsedList.length} archivo(s) (${deptosCargados} departamento/s sumado/s automáticamente). Revisá y guardá los Circuitos Generales.`;
@@ -2142,8 +2152,12 @@
             if (parsed.localidadDetectada) {
                 document.getElementById('admin-locality').value = parsed.localidadDetectada;
                 document.getElementById('admin-entity-type').value = "Municipio";
-                const circMapeado = MAPA_LOCALIDAD_CIRCUITO_RN[normalizarTexto(parsed.localidadDetectada)];
-                if (circMapeado && !esTipoConvencionalesAdmin(document.getElementById('admin-election-kind').value, document.getElementById('admin-year').value)) {
+                let circMapeado = MAPA_LOCALIDAD_CIRCUITO_RN[normalizarTexto(parsed.localidadDetectada)];
+                const tipoActual = document.getElementById('admin-election-kind').value;
+                if (circMapeado && esEleccionNacional(tipoActual) && ["Alto Valle Centro", "Alto Valle Este", "Alto Valle Oeste"].includes(circMapeado)) {
+                    circMapeado = "Alto Valle";
+                }
+                if (circMapeado && !esTipoConvencionalesAdmin(tipoActual, document.getElementById('admin-year').value)) {
                     document.getElementById('admin-circuit').value = circMapeado;
                 }
             }
