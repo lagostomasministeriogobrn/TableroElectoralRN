@@ -1506,12 +1506,15 @@
                 }
 
                 const nombreLimpio = limpiarComillas(row.nombre_lista || `Lista ${row.lista_id}`);
-                const listaKey = `${row.lista_id}_${normalizarTexto(nombreLimpio)}`;
-                metaPorLocalidad[locKey].listasLoc[listaKey] = {
-                    lista_id: row.lista_id,
-                    nombre: nombreLimpio,
-                    votos: parseInt(row.votos) || 0
-                };
+                const listaKey = claveNormalizadaFuerza(nombreLimpio);
+                if (!metaPorLocalidad[locKey].listasLoc[listaKey]) {
+                    metaPorLocalidad[locKey].listasLoc[listaKey] = {
+                        lista_id: row.lista_id,
+                        nombre: nombreLimpio,
+                        votos: 0
+                    };
+                }
+                metaPorLocalidad[locKey].listasLoc[listaKey].votos += (parseInt(row.votos) || 0);
             });
 
             Object.values(metaPorLocalidad).forEach(m => {
@@ -1772,9 +1775,14 @@
         function actualizarCategoriasDisponibles() {
             const selectCat = document.getElementById('filter-category');
             const categoriaAnterior = normalizarCodigoCategoria(selectCat.value);
+            const localidadSeleccionada = document.getElementById('filter-locality').value || "Provincial General";
+            const esVistaGeneral = normalizarTexto(localidadSeleccionada) === "provincial general";
+            const categoriasSoloLocales = ["INT", "CON", "TDC", "COF", "VCF"];
 
             const filasTerritorio = filtrarPorTerritorioSeleccionado();
-            let unicasCat = [...new Set(filasTerritorio.map(d => normalizarCodigoCategoria(d.categoria)))].filter(Boolean);
+            let unicasCat = [...new Set(filasTerritorio.map(d => normalizarCodigoCategoria(d.categoria)))]
+                .filter(Boolean)
+                .filter(cat => !esVistaGeneral || !categoriasSoloLocales.includes(cat));
 
             unicasCat.sort((a, b) => {
                 let idxA = ordenCategorias.indexOf(a);
@@ -1789,7 +1797,7 @@
             if (unicasCat.length === 0) {
                 let opt = document.createElement('option');
                 opt.value = "";
-                opt.text = "Sin categorías cargadas";
+                opt.text = esVistaGeneral ? "Seleccioná una localidad" : "Sin categorías cargadas";
                 selectCat.appendChild(opt);
             } else {
                 unicasCat.forEach(catCode => {
