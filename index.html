@@ -181,7 +181,7 @@
 
     <!-- Header Institucional -->
     <header class="bg-gradient-to-r from-[#2fb82d] via-[#39C937] to-[#28a826] text-white shadow-lg border-b-4 border-rnblue">
-        <div class="max-w-7xl mx-auto px-4 py-3.5 flex flex-col md:flex-row justify-between items-center gap-3">
+        <div class="max-w-[1440px] mx-auto px-4 sm:px-6 py-3.5 flex flex-col md:flex-row justify-between items-center gap-3">
             <div class="flex items-center space-x-4">
                 <div class="flex h-12 w-24 rounded-lg overflow-hidden shadow-md border border-white/30 flex-shrink-0 bg-black">
                     <div class="w-1/2 bg-black flex items-center justify-center relative">
@@ -214,16 +214,15 @@
         </div>
     </header>
 
-    <main class="max-w-7xl mx-auto px-4 py-6 flex-grow w-full">
+    <main class="max-w-[1440px] mx-auto px-4 sm:px-6 py-6 flex-grow w-full space-y-6">
         
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Bloque Superior Encuadrado: Filtros (Izquierda) + Resultados (Derecha) con misma altura base -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
             
-            <!-- Columna Izquierda: Filtros + DAEBot Constructor Independiente -->
-            <div class="lg:col-span-3 space-y-5">
-                
-                <!-- Panel Lateral de Filtros -->
-                <aside class="bg-white rounded-xl border border-slate-200/80 card-elevated overflow-hidden">
-                    <div class="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between">
+            <!-- Columna Izquierda: Filtros -->
+            <div class="lg:col-span-3 flex flex-col">
+                <aside class="bg-white rounded-xl border border-slate-200/80 card-elevated overflow-hidden flex-1 flex flex-col">
+                    <div class="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between flex-shrink-0">
                         <div class="flex items-center gap-2">
                             <span class="text-rngreen text-sm">🎛️</span>
                             <h2 class="text-xs font-extrabold uppercase tracking-wider">Filtros de Cómputos</h2>
@@ -231,7 +230,7 @@
                         <span class="text-[10px] bg-white/10 text-slate-300 px-2 py-0.5 rounded font-semibold">Río Negro</span>
                     </div>
 
-                    <div class="p-5 space-y-4">
+                    <div class="p-5 space-y-4 flex-1 flex flex-col">
                         <div>
                             <label class="block text-[11px] uppercase tracking-wider font-bold text-slate-500 mb-1.5">Año Electoral</label>
                             <select id="filter-year" onchange="onPrimaryFilterChanged()" class="w-full bg-slate-50 hover:bg-slate-100/80 border border-slate-200 rounded-lg px-3 py-2.5 text-sm font-bold text-slate-800 focus:ring-2 focus:ring-rnblue focus:border-rnblue focus:outline-none transition cursor-pointer">
@@ -276,8 +275,8 @@
                             </select>
                         </div>
 
-                        <div class="pt-3 border-t border-slate-200/80">
-                            <div class="flex items-center justify-between mb-1.5">
+                        <div class="pt-3 border-t border-slate-200/80 flex-1 flex flex-col min-h-[210px]">
+                            <div class="flex items-center justify-between mb-1.5 flex-shrink-0">
                                 <label class="block text-[11px] uppercase tracking-wider font-bold text-slate-500">Partidos Políticos</label>
                                 <div class="flex items-center gap-1.5">
                                     <button type="button" onclick="seleccionarTodosPartidos()" class="text-[10px] font-extrabold text-rnblue hover:underline">Todos</button>
@@ -285,17 +284,127 @@
                                     <button type="button" onclick="seleccionarSoloPrimero()" class="text-[10px] font-extrabold text-slate-500 hover:text-slate-800 hover:underline" title="Tildar solo la 1° fuerza">Solo 1°</button>
                                 </div>
                             </div>
-                            <div id="filter-parties-list" class="max-h-48 overflow-y-auto bg-slate-50 border border-slate-200 rounded-lg p-2 space-y-1">
+                            <div id="filter-parties-list" class="flex-1 min-h-[160px] max-h-[340px] overflow-y-auto bg-slate-50 border border-slate-200 rounded-lg p-2 space-y-1">
                                 <p class="text-[11px] text-slate-400 text-center py-2">Cargando fuerzas...</p>
                             </div>
                         </div>
                     </div>
                 </aside>
+            </div>
 
-                <!-- Módulo DAEBot: Constructor de Tablas Genéricas Oficiales -->
-                <aside class="bg-white rounded-xl border border-blue-200/90 card-elevated overflow-hidden">
-                    <div class="bg-gradient-to-br from-[#0052cc] via-[#0063BE] to-[#003d99] p-4 text-white relative overflow-hidden">
-                        <div class="flex items-center gap-3">
+            <!-- Área Principal de Resultados -->
+            <section class="lg:col-span-9 flex flex-col">
+                <div id="resultados-anim-wrap" class="flex-1 flex flex-col space-y-5">
+
+                    <!-- Encabezado Dinámico de la Consulta -->
+                    <div class="bg-white rounded-xl border border-slate-200/80 card-elevated p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-l-4 border-l-rnblue">
+                        <div>
+                            <div class="flex flex-wrap items-center gap-2 mb-1">
+                                <span id="context-badge-year" class="bg-rnblue text-white text-[11px] font-extrabold px-2.5 py-0.5 rounded-md">2019</span>
+                                <span id="context-badge-kind" class="bg-green-100 text-green-800 text-[11px] font-bold px-2.5 py-0.5 rounded-md">Provincial</span>
+                                <span id="context-badge-territory" class="text-xs font-semibold text-slate-500">Provincial · Provincial General</span>
+                            </div>
+                            <h2 id="context-title-category" class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">Gobernador / Vice</h2>
+                        </div>
+
+                        <div id="winner-pill" class="hidden items-center gap-3 bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 max-w-xs">
+                            <span id="winner-dot" class="w-3.5 h-3.5 rounded-full flex-shrink-0 bg-rnblue"></span>
+                            <div class="min-w-0">
+                                <span class="text-[10px] uppercase font-bold tracking-wider text-slate-400 block">1° Fuerza</span>
+                                <span id="winner-name" class="text-xs font-extrabold text-slate-800 block truncate">—</span>
+                            </div>
+                            <span id="winner-pct" class="text-sm font-black text-rnblue ml-auto pl-2">0%</span>
+                        </div>
+                    </div>
+                    
+                    <!-- Tarjetas de Indicadores (KPIs) -->
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div class="bg-white p-5 rounded-xl border border-slate-200/80 card-elevated border-t-4 border-t-rnblue">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs text-slate-500 font-bold uppercase tracking-wider">Mesas Escrutadas</span>
+                                <span class="w-8 h-8 rounded-lg bg-blue-50 text-rnblue flex items-center justify-center text-sm">🗳️</span>
+                            </div>
+                            <div class="mt-2 flex items-baseline justify-between">
+                                <h3 id="stat-mesas" class="text-2xl font-black text-slate-900">0 / 0</h3>
+                                <span id="stat-mesas-pct" class="text-xs font-extrabold text-rnblue bg-blue-50 px-2 py-0.5 rounded-full">0%</span>
+                            </div>
+                            <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden mt-3">
+                                <div id="bar-mesas" class="h-full bg-rnblue rounded-full transition-all duration-500" style="width: 0%"></div>
+                            </div>
+                        </div>
+
+                        <div class="bg-white p-5 rounded-xl border border-slate-200/80 card-elevated border-t-4 border-t-rngreen">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs text-slate-500 font-bold uppercase tracking-wider">Participación</span>
+                                <span class="w-8 h-8 rounded-lg bg-green-50 text-green-600 flex items-center justify-center text-sm">👥</span>
+                            </div>
+                            <div class="mt-2 flex items-baseline justify-between">
+                                <h3 id="stat-participacion" class="text-2xl font-black text-green-600">0.00%</h3>
+                                <span id="stat-padron-est" class="text-[11px] font-semibold text-slate-400">sobre padrón</span>
+                            </div>
+                            <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden mt-3">
+                                <div id="bar-participacion" class="h-full bg-rngreen rounded-full transition-all duration-500" style="width: 0%"></div>
+                            </div>
+                        </div>
+
+                        <div class="bg-white p-5 rounded-xl border border-slate-200/80 card-elevated border-t-4 border-t-slate-700">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs text-slate-500 font-bold uppercase tracking-wider">Resumen de Votos</span>
+                                <span class="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center text-sm">📊</span>
+                            </div>
+                            <div class="mt-2">
+                                <div class="flex items-baseline justify-between">
+                                    <span id="label-stat-afirmativos" class="text-xs font-semibold text-slate-500">Afirmativos:</span>
+                                    <span id="stat-afirmativos" class="text-lg font-black text-slate-900">0</span>
+                                </div>
+                                <p id="stat-subvalidos" class="text-xs font-semibold text-slate-500 mt-1.5 pt-1.5 border-t border-slate-100">
+                                    Blanco: 0 | Nulos: 0
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Gráfico + Tabla de Resultados (Iguales en altura) -->
+                    <div class="grid grid-cols-1 md:grid-cols-12 gap-5 items-stretch flex-1">
+                        <div class="md:col-span-5 bg-white p-5 rounded-xl border border-slate-200/80 card-elevated flex flex-col items-center justify-between">
+                            <div class="w-full flex items-center justify-between mb-3 pb-2 border-b border-slate-100">
+                                <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-600">Distribución de Porcentajes</h3>
+                                <span class="text-[10px] font-bold text-slate-400 uppercase">Votos Afirmativos</span>
+                            </div>
+
+                            <div class="w-full max-w-[235px] h-52 relative my-auto">
+                                <canvas id="chart-resultados"></canvas>
+                                <div id="donut-center-info" class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center px-6">
+                                    <span id="donut-center-label" class="text-[10px] uppercase font-bold tracking-wider text-slate-400">Afirmativos</span>
+                                    <span id="donut-center-total" class="text-base font-black text-slate-800 leading-tight">0</span>
+                                </div>
+                            </div>
+
+                            <div id="chart-custom-legend" class="w-full mt-4 pt-3 border-t border-slate-100 space-y-2 text-xs"></div>
+                        </div>
+
+                        <div class="md:col-span-7 bg-white p-5 rounded-xl border border-slate-200/80 card-elevated overflow-hidden flex flex-col">
+                            <div class="flex items-center justify-between mb-3 pb-2 border-b border-slate-100 flex-shrink-0">
+                                <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-600">Detalle por Fuerza Política</h3>
+                                <span id="badge-total-listas" class="text-[11px] font-bold text-slate-500 bg-slate-100 px-2.5 py-0.5 rounded-full">0 listas</span>
+                            </div>
+
+                            <div id="table-results-body" class="space-y-2.5 flex-1 max-h-[520px] overflow-y-auto pr-1">
+                                <p class="py-8 text-center text-xs text-slate-400">Sin datos para mostrar.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </section>
+        </div>
+
+        <!-- Módulo DAEBot a Ancho Completo (12 Columnas) Encuadrado debajo de todo -->
+        <section class="w-full">
+            <div class="bg-white rounded-xl border border-blue-200/90 card-elevated overflow-hidden">
+                <div class="bg-gradient-to-br from-[#0052cc] via-[#0063BE] to-[#003d99] p-4 sm:p-5 text-white relative overflow-hidden">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div class="flex items-center gap-4">
                             <div class="w-16 h-20 flex-shrink-0 daebot-float drop-shadow-lg">
                                 <svg viewBox="0 0 160 190" class="w-full h-full overflow-visible">
                                     <defs>
@@ -380,282 +489,187 @@
                                     </g>
                                 </svg>
                             </div>
-
                             <div class="min-w-0">
-                                <span class="inline-block text-[10px] uppercase font-extrabold tracking-widest bg-rngreen text-slate-950 px-2 py-0.5 rounded-full mb-1">
+                                <span class="inline-block text-[10px] uppercase font-extrabold tracking-widest bg-rngreen text-slate-950 px-2.5 py-0.5 rounded-full mb-1">
                                     Formato Planilla Oficial
                                 </span>
-                                <h3 class="text-sm font-black leading-tight text-white">
+                                <h3 class="text-base sm:text-lg font-black leading-tight text-white">
                                     Reportes DAEBot
                                 </h3>
-                                <p class="text-[11px] text-blue-100 mt-0.5 leading-snug">
-                                    Genera tablas genéricas por Circuito, Municipio y Comisión de Fomento según tus categorías.
+                                <p class="text-xs text-blue-100 mt-0.5 leading-snug">
+                                    Genera tablas genéricas oficiales por Circuito, Municipio y Comisión de Fomento según tus categorías.
                                 </p>
                             </div>
                         </div>
+
+                        <div class="flex flex-col sm:items-end gap-1.5 flex-shrink-0">
+                            <div class="flex items-center gap-2.5">
+                                <button type="button" id="btn-daebot-excel" onclick="generarReporteDAEBot('excel')" class="bg-rngreen hover:bg-[#2fb82d] text-white font-extrabold py-2.5 px-4 rounded-lg text-xs shadow-md transition flex items-center justify-center gap-1.5">
+                                    <span>📊 Descargar Excel</span>
+                                </button>
+                                <button type="button" id="btn-daebot-generate" onclick="generarReporteDAEBot('pdf')" class="bg-white text-rnblue hover:bg-blue-50 font-extrabold py-2.5 px-4 rounded-lg text-xs shadow-md transition flex items-center justify-center gap-1.5">
+                                    <span>📄 Descargar PDF</span>
+                                </button>
+                            </div>
+                            <p id="daebot-status" class="text-[11px] font-semibold text-blue-100 hidden"></p>
+                        </div>
                     </div>
+                </div>
 
-                    <!-- Controles Independientes del Constructor de Reportes -->
-                    <div class="p-4 space-y-3.5 bg-gradient-to-b from-blue-50/40 to-white">
+                <!-- Controles Horizontales en 3 Columnas Equilibradas -->
+                <div class="p-5 bg-gradient-to-b from-blue-50/30 to-white grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
 
-                        <!-- BLOQUE 1: DIMENSIONES INDEPENDIENTES A COMPARAR -->
-                        <div>
-                            <div class="flex items-center justify-between mb-1.5">
-                                <span class="text-[10px] uppercase tracking-wider font-extrabold text-rnblue">1. Categorías y Alcance</span>
-                                <button type="button" onclick="refrescarCatalogoConstructor(true)" class="text-[10px] font-bold text-slate-500 hover:text-rnblue underline" title="Recargar opciones de la base">↻ Actualizar</button>
-                            </div>
-
-                            <div class="space-y-1.5">
-                                <!-- Dimensión: Años Electorales -->
-                                <details class="group bg-white border border-slate-200 rounded-lg overflow-hidden">
-                                    <summary class="flex items-center justify-between px-2.5 py-2 text-xs font-bold text-slate-800 cursor-pointer hover:bg-slate-50 select-none">
-                                        <span>📅 Años Electorales</span>
-                                        <span id="badge-rep-years" class="text-[10px] font-extrabold bg-blue-100 text-rnblue px-1.5 py-0.5 rounded">1</span>
-                                    </summary>
-                                    <div class="p-2 border-t border-slate-100 bg-slate-50/70 space-y-1.5 text-[11px]">
-                                        <div class="flex justify-end gap-2 text-[10px]">
-                                            <button type="button" onclick="setCheckboxes('#rep-years-list', true)" class="font-bold text-rnblue hover:underline">Todos</button>
-                                            <button type="button" onclick="setCheckboxes('#rep-years-list', false)" class="font-bold text-slate-500 hover:underline">Limpiar</button>
-                                        </div>
-                                        <div id="rep-years-list" class="grid grid-cols-2 gap-1">
-                                            <label class="flex items-center gap-1.5 px-1.5 py-1 rounded hover:bg-white cursor-pointer font-semibold"><input type="checkbox" value="2027" onchange="onConstructorYearsChanged()" class="rounded text-rnblue"> 2027</label>
-                                            <label class="flex items-center gap-1.5 px-1.5 py-1 rounded hover:bg-white cursor-pointer font-semibold"><input type="checkbox" value="2026" onchange="onConstructorYearsChanged()" class="rounded text-rnblue"> 2026</label>
-                                            <label class="flex items-center gap-1.5 px-1.5 py-1 rounded hover:bg-white cursor-pointer font-semibold"><input type="checkbox" value="2025" onchange="onConstructorYearsChanged()" class="rounded text-rnblue"> 2025</label>
-                                            <label class="flex items-center gap-1.5 px-1.5 py-1 rounded hover:bg-white cursor-pointer font-semibold"><input type="checkbox" value="2023" onchange="onConstructorYearsChanged()" class="rounded text-rnblue"> 2023</label>
-                                            <label class="flex items-center gap-1.5 px-1.5 py-1 rounded hover:bg-white cursor-pointer font-semibold"><input type="checkbox" value="2021" onchange="onConstructorYearsChanged()" class="rounded text-rnblue"> 2021</label>
-                                            <label class="flex items-center gap-1.5 px-1.5 py-1 rounded hover:bg-white cursor-pointer font-semibold"><input type="checkbox" value="2019" checked onchange="onConstructorYearsChanged()" class="rounded text-rnblue"> 2019</label>
-                                            <label class="flex items-center gap-1.5 px-1.5 py-1 rounded hover:bg-white cursor-pointer font-semibold"><input type="checkbox" value="2017" onchange="onConstructorYearsChanged()" class="rounded text-rnblue"> 2017</label>
-                                            <label class="flex items-center gap-1.5 px-1.5 py-1 rounded hover:bg-white cursor-pointer font-semibold"><input type="checkbox" value="2015" onchange="onConstructorYearsChanged()" class="rounded text-rnblue"> 2015</label>
-                                        </div>
-                                    </div>
-                                </details>
-
-                                <!-- Dimensión: Tipo de Elección -->
-                                <details class="group bg-white border border-slate-200 rounded-lg overflow-hidden">
-                                    <summary class="flex items-center justify-between px-2.5 py-2 text-xs font-bold text-slate-800 cursor-pointer hover:bg-slate-50 select-none">
-                                        <span>🗳️ Instancia / Tipo</span>
-                                        <span id="badge-rep-kinds" class="text-[10px] font-extrabold bg-blue-100 text-rnblue px-1.5 py-0.5 rounded">1</span>
-                                    </summary>
-                                    <div id="rep-kinds-list" class="p-2 border-t border-slate-100 bg-slate-50/70 space-y-1 text-[11px]">
-                                        <label class="flex items-center gap-1.5 px-1.5 py-1 rounded hover:bg-white cursor-pointer font-semibold"><input type="checkbox" value="PASO" onchange="actualizarContadoresConstructor()" class="rounded text-rnblue"> P.A.S.O. (Distrito RN)</label>
-                                        <label class="flex items-center gap-1.5 px-1.5 py-1 rounded hover:bg-white cursor-pointer font-semibold"><input type="checkbox" value="General" onchange="actualizarContadoresConstructor()" class="rounded text-rnblue"> GENERALES (Distrito RN)</label>
-                                        <label class="flex items-center gap-1.5 px-1.5 py-1 rounded hover:bg-white cursor-pointer font-semibold"><input type="checkbox" value="Provincial" checked onchange="actualizarContadoresConstructor()" class="rounded text-rnblue"> PROVINCIALES / MUNICIPALES</label>
-                                    </div>
-                                </details>
-
-                                <!-- Dimensión: Categorías / Cargos -->
-                                <details class="group bg-white border border-slate-200 rounded-lg overflow-hidden" open>
-                                    <summary class="flex items-center justify-between px-2.5 py-2 text-xs font-bold text-slate-800 cursor-pointer hover:bg-slate-50 select-none">
-                                        <span>🏛️ Categorías a Incluir</span>
-                                        <span id="badge-rep-categories" class="text-[10px] font-extrabold bg-blue-100 text-rnblue px-1.5 py-0.5 rounded">1</span>
-                                    </summary>
-                                    <div class="p-2 border-t border-slate-100 bg-slate-50/70 space-y-1.5 text-[11px]">
-                                        <div class="flex justify-end gap-2 text-[10px]">
-                                            <button type="button" onclick="setCheckboxes('#rep-categories-list', true)" class="font-bold text-rnblue hover:underline">Todas</button>
-                                            <button type="button" onclick="setCheckboxes('#rep-categories-list', false)" class="font-bold text-slate-500 hover:underline">Limpiar</button>
-                                        </div>
-                                        <div id="rep-categories-list" class="max-h-40 overflow-y-auto space-y-1"></div>
-                                    </div>
-                                </details>
-
-                                <!-- Dimensión: Circuitos / Municipios / Comisiones -->
-                                <details class="group bg-white border border-slate-200 rounded-lg overflow-hidden">
-                                    <summary class="flex items-center justify-between px-2.5 py-2 text-xs font-bold text-slate-800 cursor-pointer hover:bg-slate-50 select-none">
-                                        <span>🗺️ Circuitos y Localidades</span>
-                                        <span id="badge-rep-territories" class="text-[10px] font-extrabold bg-green-100 text-green-800 px-1.5 py-0.5 rounded">Toda la Prov.</span>
-                                    </summary>
-                                    <div class="p-2 border-t border-slate-100 bg-slate-50/70 space-y-1.5 text-[11px]">
-                                        <div class="flex items-center justify-between gap-1">
-                                            <input type="text" oninput="filtrarChecklistConstructor(this, '#rep-territories-list')" placeholder="Filtrar circuito o localidad..." class="w-full bg-white border border-slate-200 rounded px-2 py-1 text-[11px] focus:outline-none focus:border-rnblue">
-                                            <button type="button" onclick="setCheckboxes('#rep-territories-list', false)" class="text-[10px] font-bold text-slate-500 hover:underline flex-shrink-0 px-1">Todos</button>
-                                        </div>
-                                        <p class="text-[10px] text-slate-400 leading-tight">Sin tildar = incluye los 5 Circuitos Regionales (39 Municipios) + 31 Comisiones de Fomento.</p>
-                                        <div id="rep-territories-list" class="max-h-40 overflow-y-auto space-y-1"></div>
-                                    </div>
-                                </details>
-
-                                <!-- Dimensión: Agrupaciones Políticas -->
-                                <details ontoggle="if(this.open && !catalogoPartidosCargado) refrescarCatalogoConstructor(true)" class="group bg-white border border-slate-200 rounded-lg overflow-hidden">
-                                    <summary class="flex items-center justify-between px-2.5 py-2 text-xs font-bold text-slate-800 cursor-pointer hover:bg-slate-50 select-none">
-                                        <span>🎯 Agrupaciones Políticas</span>
-                                        <span id="badge-rep-parties" class="text-[10px] font-extrabold bg-green-100 text-green-800 px-1.5 py-0.5 rounded">Todas</span>
-                                    </summary>
-                                    <div class="p-2 border-t border-slate-100 bg-slate-50/70 space-y-1.5 text-[11px]">
-                                        <div class="flex items-center justify-between gap-1">
-                                            <input type="text" oninput="filtrarChecklistConstructor(this, '#rep-parties-list')" placeholder="Buscar fuerza..." class="w-full bg-white border border-slate-200 rounded px-2 py-1 text-[11px] focus:outline-none focus:border-rnblue">
-                                            <button type="button" onclick="setCheckboxes('#rep-parties-list', false)" class="text-[10px] font-bold text-slate-500 hover:underline flex-shrink-0 px-1">Todas</button>
-                                        </div>
-                                        <div id="rep-parties-list" class="max-h-44 overflow-y-auto space-y-1">
-                                            <p class="text-[10px] text-slate-400 text-center py-2">Cargando catálogo...</p>
-                                        </div>
-                                    </div>
-                                </details>
-                            </div>
+                    <!-- COLUMNA 1 (4 cols): Años, Instancia y Territorios -->
+                    <div class="lg:col-span-4 space-y-2.5 flex flex-col">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[10px] uppercase tracking-wider font-extrabold text-rnblue">1. Período y Territorio</span>
+                            <button type="button" onclick="refrescarCatalogoConstructor(true)" class="text-[10px] font-bold text-slate-500 hover:text-rnblue underline" title="Recargar opciones de la base">↻ Actualizar catálogo</button>
                         </div>
 
-                        <!-- BLOQUE 2: COLUMNAS DE LA TABLA GENÉRICA -->
-                        <div class="pt-2 border-t border-slate-200/80">
-                            <div class="flex items-center justify-between mb-1.5">
-                                <span class="text-[10px] uppercase tracking-wider font-extrabold text-green-700">2. Columnas de Tabla Genérica</span>
-                                <div class="flex items-center gap-1.5">
-                                    <button type="button" onclick="setCheckboxes('#rep-metrics-list', true)" class="text-[10px] font-bold text-green-700 hover:underline">Todas</button>
-                                    <span class="text-slate-300 text-[10px]">|</span>
-                                    <button type="button" onclick="setCheckboxes('#rep-metrics-list', false)" class="text-[10px] font-bold text-slate-500 hover:underline">Limpiar</button>
+                        <!-- Años Electorales -->
+                        <details class="group bg-white border border-slate-200 rounded-lg overflow-hidden" open>
+                            <summary class="flex items-center justify-between px-3 py-2 text-xs font-bold text-slate-800 cursor-pointer hover:bg-slate-50 select-none">
+                                <span>📅 Años Electorales</span>
+                                <span id="badge-rep-years" class="text-[10px] font-extrabold bg-blue-100 text-rnblue px-1.5 py-0.5 rounded">1</span>
+                            </summary>
+                            <div class="p-2.5 border-t border-slate-100 bg-slate-50/70 space-y-1.5 text-[11px]">
+                                <div class="flex justify-end gap-2 text-[10px]">
+                                    <button type="button" onclick="setCheckboxes('#rep-years-list', true)" class="font-bold text-rnblue hover:underline">Todos</button>
+                                    <button type="button" onclick="setCheckboxes('#rep-years-list', false)" class="font-bold text-slate-500 hover:underline">Limpiar</button>
+                                </div>
+                                <div id="rep-years-list" class="grid grid-cols-4 gap-1">
+                                    <label class="flex items-center gap-1.5 px-1.5 py-1 rounded hover:bg-white cursor-pointer font-semibold"><input type="checkbox" value="2027" onchange="onConstructorYearsChanged()" class="rounded text-rnblue"> 2027</label>
+                                    <label class="flex items-center gap-1.5 px-1.5 py-1 rounded hover:bg-white cursor-pointer font-semibold"><input type="checkbox" value="2026" onchange="onConstructorYearsChanged()" class="rounded text-rnblue"> 2026</label>
+                                    <label class="flex items-center gap-1.5 px-1.5 py-1 rounded hover:bg-white cursor-pointer font-semibold"><input type="checkbox" value="2025" onchange="onConstructorYearsChanged()" class="rounded text-rnblue"> 2025</label>
+                                    <label class="flex items-center gap-1.5 px-1.5 py-1 rounded hover:bg-white cursor-pointer font-semibold"><input type="checkbox" value="2023" onchange="onConstructorYearsChanged()" class="rounded text-rnblue"> 2023</label>
+                                    <label class="flex items-center gap-1.5 px-1.5 py-1 rounded hover:bg-white cursor-pointer font-semibold"><input type="checkbox" value="2021" onchange="onConstructorYearsChanged()" class="rounded text-rnblue"> 2021</label>
+                                    <label class="flex items-center gap-1.5 px-1.5 py-1 rounded hover:bg-white cursor-pointer font-semibold"><input type="checkbox" value="2019" checked onchange="onConstructorYearsChanged()" class="rounded text-rnblue"> 2019</label>
+                                    <label class="flex items-center gap-1.5 px-1.5 py-1 rounded hover:bg-white cursor-pointer font-semibold"><input type="checkbox" value="2017" onchange="onConstructorYearsChanged()" class="rounded text-rnblue"> 2017</label>
+                                    <label class="flex items-center gap-1.5 px-1.5 py-1 rounded hover:bg-white cursor-pointer font-semibold"><input type="checkbox" value="2015" onchange="onConstructorYearsChanged()" class="rounded text-rnblue"> 2015</label>
                                 </div>
                             </div>
-                            <div id="rep-metrics-list" class="bg-white border border-slate-200 rounded-lg p-2 space-y-1 text-[11px] max-h-52 overflow-y-auto">
-                                <label class="flex items-center gap-2 px-1.5 py-1 rounded hover:bg-slate-50 cursor-pointer font-semibold text-slate-700">
-                                    <input type="checkbox" value="electores" checked class="rounded text-green-600">
-                                    <span>Cant. de Electores Habilitados</span>
-                                </label>
-                                <label class="flex items-center gap-2 px-1.5 py-1 rounded hover:bg-slate-50 cursor-pointer font-semibold text-slate-700">
-                                    <input type="checkbox" value="partidos" checked class="rounded text-green-600">
-                                    <span>Votos Válidos (Agrup. Políticas)</span>
-                                </label>
-                                <label class="flex items-center gap-2 px-1.5 py-1 rounded hover:bg-slate-50 cursor-pointer font-semibold text-slate-700">
-                                    <input type="checkbox" value="otros" checked class="rounded text-green-600">
-                                    <span>Otros Tipos de Voto (Blanco/Nulo)</span>
-                                </label>
-                                <label class="flex items-center gap-2 px-1.5 py-1 rounded hover:bg-slate-50 cursor-pointer font-semibold text-slate-700">
-                                    <input type="checkbox" value="emitidos" checked class="rounded text-green-600">
-                                    <span>Total de Votos</span>
-                                </label>
-                                <label class="flex items-center gap-2 px-1.5 py-1 rounded hover:bg-slate-50 cursor-pointer font-semibold text-slate-700">
-                                    <input type="checkbox" value="escuelas" checked class="rounded text-green-600">
-                                    <span>Cantidad de Escuelas</span>
-                                </label>
-                                <label class="flex items-center gap-2 px-1.5 py-1 rounded hover:bg-slate-50 cursor-pointer font-semibold text-slate-700">
-                                    <input type="checkbox" value="mesas" checked class="rounded text-green-600">
-                                    <span>Cantidad de Mesas</span>
-                                </label>
-                                <label class="flex items-center gap-2 px-1.5 py-1 rounded hover:bg-slate-50 cursor-pointer font-semibold text-slate-700">
-                                    <input type="checkbox" value="participacion" checked class="rounded text-green-600">
-                                    <span>% Participación Electoral</span>
-                                </label>
-                                <label class="flex items-center gap-2 px-1.5 py-1 rounded hover:bg-slate-50 cursor-pointer font-semibold text-slate-700">
-                                    <input type="checkbox" value="comisiones" checked class="rounded text-green-600">
-                                    <span>Incluir Hoja Comisiones de Fomento</span>
-                                </label>
+                        </details>
+
+                        <!-- Tipo de Elección -->
+                        <details class="group bg-white border border-slate-200 rounded-lg overflow-hidden" open>
+                            <summary class="flex items-center justify-between px-3 py-2 text-xs font-bold text-slate-800 cursor-pointer hover:bg-slate-50 select-none">
+                                <span>🗳️ Instancia / Tipo</span>
+                                <span id="badge-rep-kinds" class="text-[10px] font-extrabold bg-blue-100 text-rnblue px-1.5 py-0.5 rounded">1</span>
+                            </summary>
+                            <div id="rep-kinds-list" class="p-2.5 border-t border-slate-100 bg-slate-50/70 space-y-1 text-[11px]">
+                                <label class="flex items-center gap-1.5 px-1.5 py-1 rounded hover:bg-white cursor-pointer font-semibold"><input type="checkbox" value="PASO" onchange="actualizarContadoresConstructor()" class="rounded text-rnblue"> P.A.S.O. (Distrito RN)</label>
+                                <label class="flex items-center gap-1.5 px-1.5 py-1 rounded hover:bg-white cursor-pointer font-semibold"><input type="checkbox" value="General" onchange="actualizarContadoresConstructor()" class="rounded text-rnblue"> GENERALES (Distrito RN)</label>
+                                <label class="flex items-center gap-1.5 px-1.5 py-1 rounded hover:bg-white cursor-pointer font-semibold"><input type="checkbox" value="Provincial" checked onchange="actualizarContadoresConstructor()" class="rounded text-rnblue"> PROVINCIALES / MUNICIPALES</label>
+                            </div>
+                        </details>
+
+                        <!-- Circuitos y Localidades -->
+                        <details class="group bg-white border border-slate-200 rounded-lg overflow-hidden">
+                            <summary class="flex items-center justify-between px-3 py-2 text-xs font-bold text-slate-800 cursor-pointer hover:bg-slate-50 select-none">
+                                <span>🗺️ Circuitos y Localidades</span>
+                                <span id="badge-rep-territories" class="text-[10px] font-extrabold bg-green-100 text-green-800 px-1.5 py-0.5 rounded">Toda la Prov.</span>
+                            </summary>
+                            <div class="p-2.5 border-t border-slate-100 bg-slate-50/70 space-y-1.5 text-[11px]">
+                                <div class="flex items-center justify-between gap-1">
+                                    <input type="text" oninput="filtrarChecklistConstructor(this, '#rep-territories-list')" placeholder="Filtrar circuito o localidad..." class="w-full bg-white border border-slate-200 rounded px-2 py-1 text-[11px] focus:outline-none focus:border-rnblue">
+                                    <button type="button" onclick="setCheckboxes('#rep-territories-list', false)" class="text-[10px] font-bold text-slate-500 hover:underline flex-shrink-0 px-1">Todos</button>
+                                </div>
+                                <p class="text-[10px] text-slate-400 leading-tight">Sin tildar = incluye los 5 Circuitos Regionales (39 Municipios) + 31 Comisiones de Fomento.</p>
+                                <div id="rep-territories-list" class="max-h-36 overflow-y-auto space-y-1"></div>
+                            </div>
+                        </details>
+                    </div>
+
+                    <!-- COLUMNA 2 (4 cols): Categorías y Agrupaciones Políticas -->
+                    <div class="lg:col-span-4 space-y-2.5 lg:border-l lg:border-slate-200/80 lg:pl-5 flex flex-col">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[10px] uppercase tracking-wider font-extrabold text-rnblue">2. Cargos y Agrupaciones</span>
+                            <span class="text-[10px] text-slate-400 font-semibold">Selección múltiple</span>
+                        </div>
+
+                        <!-- Categorías / Cargos -->
+                        <details class="group bg-white border border-slate-200 rounded-lg overflow-hidden" open>
+                            <summary class="flex items-center justify-between px-3 py-2 text-xs font-bold text-slate-800 cursor-pointer hover:bg-slate-50 select-none">
+                                <span>🏛️ Categorías a Incluir</span>
+                                <span id="badge-rep-categories" class="text-[10px] font-extrabold bg-blue-100 text-rnblue px-1.5 py-0.5 rounded">1</span>
+                            </summary>
+                            <div class="p-2.5 border-t border-slate-100 bg-slate-50/70 space-y-1.5 text-[11px]">
+                                <div class="flex justify-end gap-2 text-[10px]">
+                                    <button type="button" onclick="setCheckboxes('#rep-categories-list', true)" class="font-bold text-rnblue hover:underline">Todas</button>
+                                    <button type="button" onclick="setCheckboxes('#rep-categories-list', false)" class="font-bold text-slate-500 hover:underline">Limpiar</button>
+                                </div>
+                                <div id="rep-categories-list" class="max-h-40 overflow-y-auto space-y-1"></div>
+                            </div>
+                        </details>
+
+                        <!-- Agrupaciones Políticas -->
+                        <details ontoggle="if(this.open && !catalogoPartidosCargado) refrescarCatalogoConstructor(true)" class="group bg-white border border-slate-200 rounded-lg overflow-hidden">
+                            <summary class="flex items-center justify-between px-3 py-2 text-xs font-bold text-slate-800 cursor-pointer hover:bg-slate-50 select-none">
+                                <span>🎯 Agrupaciones Políticas</span>
+                                <span id="badge-rep-parties" class="text-[10px] font-extrabold bg-green-100 text-green-800 px-1.5 py-0.5 rounded">Todas</span>
+                            </summary>
+                            <div class="p-2.5 border-t border-slate-100 bg-slate-50/70 space-y-1.5 text-[11px]">
+                                <div class="flex items-center justify-between gap-1">
+                                    <input type="text" oninput="filtrarChecklistConstructor(this, '#rep-parties-list')" placeholder="Buscar fuerza..." class="w-full bg-white border border-slate-200 rounded px-2 py-1 text-[11px] focus:outline-none focus:border-rnblue">
+                                    <button type="button" onclick="setCheckboxes('#rep-parties-list', false)" class="text-[10px] font-bold text-slate-500 hover:underline flex-shrink-0 px-1">Todas</button>
+                                </div>
+                                <div id="rep-parties-list" class="max-h-36 overflow-y-auto space-y-1">
+                                    <p class="text-[10px] text-slate-400 text-center py-2">Cargando catálogo...</p>
+                                </div>
+                            </div>
+                        </details>
+                    </div>
+
+                    <!-- COLUMNA 3 (4 cols): Columnas de la Tabla Genérica -->
+                    <div class="lg:col-span-4 space-y-2.5 lg:border-l lg:border-slate-200/80 lg:pl-5 flex flex-col">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[10px] uppercase tracking-wider font-extrabold text-green-700">3. Columnas de Tabla Genérica</span>
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" onclick="setCheckboxes('#rep-metrics-list', true)" class="text-[10px] font-bold text-green-700 hover:underline">Todas</button>
+                                <span class="text-slate-300 text-[10px]">|</span>
+                                <button type="button" onclick="setCheckboxes('#rep-metrics-list', false)" class="text-[10px] font-bold text-slate-500 hover:underline">Limpiar</button>
                             </div>
                         </div>
 
-                        <div class="grid grid-cols-2 gap-2 pt-1">
-                            <button type="button" id="btn-daebot-excel" onclick="generarReporteDAEBot('excel')" class="w-full bg-rngreen hover:bg-[#2fb82d] text-white font-extrabold py-2.5 px-3 rounded-lg text-xs shadow-sm transition flex items-center justify-center gap-1.5">
-                                <span>📊 Planilla Excel</span>
-                            </button>
-                            <button type="button" id="btn-daebot-generate" onclick="generarReporteDAEBot('pdf')" class="w-full bg-rnblue hover:bg-blue-700 text-white font-extrabold py-2.5 px-3 rounded-lg text-xs shadow-sm transition flex items-center justify-center gap-1.5">
-                                <span>📄 Tabla PDF</span>
-                            </button>
+                        <div id="rep-metrics-list" class="bg-white border border-slate-200 rounded-lg p-2.5 space-y-1.5 text-[11px] flex-1">
+                            <label class="flex items-center gap-2 px-1.5 py-1 rounded hover:bg-slate-50 cursor-pointer font-semibold text-slate-700">
+                                <input type="checkbox" value="electores" checked class="rounded text-green-600">
+                                <span>Cant. de Electores Habilitados</span>
+                            </label>
+                            <label class="flex items-center gap-2 px-1.5 py-1 rounded hover:bg-slate-50 cursor-pointer font-semibold text-slate-700">
+                                <input type="checkbox" value="partidos" checked class="rounded text-green-600">
+                                <span>Votos Válidos (Agrup. Políticas)</span>
+                            </label>
+                            <label class="flex items-center gap-2 px-1.5 py-1 rounded hover:bg-slate-50 cursor-pointer font-semibold text-slate-700">
+                                <input type="checkbox" value="otros" checked class="rounded text-green-600">
+                                <span>Otros Tipos de Voto (Blanco/Nulo)</span>
+                            </label>
+                            <label class="flex items-center gap-2 px-1.5 py-1 rounded hover:bg-slate-50 cursor-pointer font-semibold text-slate-700">
+                                <input type="checkbox" value="emitidos" checked class="rounded text-green-600">
+                                <span>Total de Votos</span>
+                            </label>
+                            <label class="flex items-center gap-2 px-1.5 py-1 rounded hover:bg-slate-50 cursor-pointer font-semibold text-slate-700">
+                                <input type="checkbox" value="escuelas" checked class="rounded text-green-600">
+                                <span>Cantidad de Escuelas</span>
+                            </label>
+                            <label class="flex items-center gap-2 px-1.5 py-1 rounded hover:bg-slate-50 cursor-pointer font-semibold text-slate-700">
+                                <input type="checkbox" value="mesas" checked class="rounded text-green-600">
+                                <span>Cantidad de Mesas</span>
+                            </label>
+                            <label class="flex items-center gap-2 px-1.5 py-1 rounded hover:bg-slate-50 cursor-pointer font-semibold text-slate-700">
+                                <input type="checkbox" value="participacion" checked class="rounded text-green-600">
+                                <span>% Participación Electoral</span>
+                            </label>
+                            <label class="flex items-center gap-2 px-1.5 py-1 rounded hover:bg-slate-50 cursor-pointer font-semibold text-slate-700">
+                                <input type="checkbox" value="comisiones" checked class="rounded text-green-600">
+                                <span>Incluir Hoja Comisiones de Fomento</span>
+                            </label>
                         </div>
-                        <p id="daebot-status" class="text-[11px] text-center font-semibold text-slate-500 hidden"></p>
                     </div>
-                </aside>
 
+                </div>
             </div>
-
-            <!-- Área Principal de Resultados -->
-            <section class="lg:col-span-9 space-y-5">
-
-                <!-- Encabezado Dinámico de la Consulta -->
-                <div class="bg-white rounded-xl border border-slate-200/80 card-elevated p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-l-4 border-l-rnblue">
-                    <div>
-                        <div class="flex flex-wrap items-center gap-2 mb-1">
-                            <span id="context-badge-year" class="bg-rnblue text-white text-[11px] font-extrabold px-2.5 py-0.5 rounded-md">2019</span>
-                            <span id="context-badge-kind" class="bg-green-100 text-green-800 text-[11px] font-bold px-2.5 py-0.5 rounded-md">Provincial</span>
-                            <span id="context-badge-territory" class="text-xs font-semibold text-slate-500">Provincial · Provincial General</span>
-                        </div>
-                        <h2 id="context-title-category" class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">Gobernador / Vice</h2>
-                    </div>
-
-                    <div id="winner-pill" class="hidden items-center gap-3 bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 max-w-xs">
-                        <span id="winner-dot" class="w-3.5 h-3.5 rounded-full flex-shrink-0 bg-rnblue"></span>
-                        <div class="min-w-0">
-                            <span class="text-[10px] uppercase font-bold tracking-wider text-slate-400 block">1° Fuerza</span>
-                            <span id="winner-name" class="text-xs font-extrabold text-slate-800 block truncate">—</span>
-                        </div>
-                        <span id="winner-pct" class="text-sm font-black text-rnblue ml-auto pl-2">0%</span>
-                    </div>
-                </div>
-                
-                <!-- Tarjetas de Indicadores (KPIs) -->
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <div class="bg-white p-5 rounded-xl border border-slate-200/80 card-elevated border-t-4 border-t-rnblue">
-                        <div class="flex items-center justify-between">
-                            <span class="text-xs text-slate-500 font-bold uppercase tracking-wider">Mesas Escrutadas</span>
-                            <span class="w-8 h-8 rounded-lg bg-blue-50 text-rnblue flex items-center justify-center text-sm">🗳️</span>
-                        </div>
-                        <div class="mt-2 flex items-baseline justify-between">
-                            <h3 id="stat-mesas" class="text-2xl font-black text-slate-900">0 / 0</h3>
-                            <span id="stat-mesas-pct" class="text-xs font-extrabold text-rnblue bg-blue-50 px-2 py-0.5 rounded-full">0%</span>
-                        </div>
-                        <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden mt-3">
-                            <div id="bar-mesas" class="h-full bg-rnblue rounded-full transition-all duration-500" style="width: 0%"></div>
-                        </div>
-                    </div>
-
-                    <div class="bg-white p-5 rounded-xl border border-slate-200/80 card-elevated border-t-4 border-t-rngreen">
-                        <div class="flex items-center justify-between">
-                            <span class="text-xs text-slate-500 font-bold uppercase tracking-wider">Participación</span>
-                            <span class="w-8 h-8 rounded-lg bg-green-50 text-green-600 flex items-center justify-center text-sm">👥</span>
-                        </div>
-                        <div class="mt-2 flex items-baseline justify-between">
-                            <h3 id="stat-participacion" class="text-2xl font-black text-green-600">0.00%</h3>
-                            <span id="stat-padron-est" class="text-[11px] font-semibold text-slate-400">sobre padrón</span>
-                        </div>
-                        <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden mt-3">
-                            <div id="bar-participacion" class="h-full bg-rngreen rounded-full transition-all duration-500" style="width: 0%"></div>
-                        </div>
-                    </div>
-
-                    <div class="bg-white p-5 rounded-xl border border-slate-200/80 card-elevated border-t-4 border-t-slate-700">
-                        <div class="flex items-center justify-between">
-                            <span class="text-xs text-slate-500 font-bold uppercase tracking-wider">Resumen de Votos</span>
-                            <span class="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center text-sm">📊</span>
-                        </div>
-                        <div class="mt-2">
-                            <div class="flex items-baseline justify-between">
-                                <span id="label-stat-afirmativos" class="text-xs font-semibold text-slate-500">Afirmativos:</span>
-                                <span id="stat-afirmativos" class="text-lg font-black text-slate-900">0</span>
-                            </div>
-                            <p id="stat-subvalidos" class="text-xs font-semibold text-slate-500 mt-1.5 pt-1.5 border-t border-slate-100">
-                                Blanco: 0 | Nulos: 0
-                            </p>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Gráfico + Tabla de Resultados -->
-                <div class="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
-                    <div class="md:col-span-5 bg-white p-5 rounded-xl border border-slate-200/80 card-elevated flex flex-col items-center">
-                        <div class="w-full flex items-center justify-between mb-3 pb-2 border-b border-slate-100">
-                            <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-600">Distribución de Porcentajes</h3>
-                            <span class="text-[10px] font-bold text-slate-400 uppercase">Votos Afirmativos</span>
-                        </div>
-
-                        <div class="w-full max-w-[240px] h-56 relative my-1">
-                            <canvas id="chart-resultados"></canvas>
-                            <div id="donut-center-info" class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center px-6">
-                                <span id="donut-center-label" class="text-[10px] uppercase font-bold tracking-wider text-slate-400">Afirmativos</span>
-                                <span id="donut-center-total" class="text-base font-black text-slate-800 leading-tight">0</span>
-                            </div>
-                        </div>
-
-                        <div id="chart-custom-legend" class="w-full mt-4 pt-3 border-t border-slate-100 space-y-2 text-xs"></div>
-                    </div>
-
-                    <div class="md:col-span-7 bg-white p-5 rounded-xl border border-slate-200/80 card-elevated overflow-hidden">
-                        <div class="flex items-center justify-between mb-3 pb-2 border-b border-slate-100">
-                            <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-600">Detalle por Fuerza Política</h3>
-                            <span id="badge-total-listas" class="text-[11px] font-bold text-slate-500 bg-slate-100 px-2.5 py-0.5 rounded-full">0 listas</span>
-                        </div>
-
-                        <div id="table-results-body" class="space-y-2.5 max-h-[520px] overflow-y-auto pr-1">
-                            <p class="py-8 text-center text-xs text-slate-400">Sin datos para mostrar.</p>
-                        </div>
-                    </div>
-                </div>
-            </section>
-        </div>
+        </section>
     </main>
 
     <footer class="bg-slate-900 text-slate-300 py-4 text-center text-xs border-t-4 border-rngreen mt-10">
@@ -1845,7 +1859,7 @@
         function cargarDatosPublicos() {
             actualizarBannerContexto();
             const categoria = document.getElementById('filter-category').value;
-            const seccionResultados = document.querySelector('main section');
+            const seccionResultados = document.getElementById('resultados-anim-wrap') || document.querySelector('main section');
 
             const ejecutarRender = () => {
                 if (!categoria) {
