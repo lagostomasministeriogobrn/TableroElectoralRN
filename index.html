@@ -84,6 +84,43 @@
             transition: opacity 0.75s cubic-bezier(0.4, 0, 0.2, 1), transform 0.75s cubic-bezier(0.4, 0, 0.2, 1);
             pointer-events: none;
         }
+
+        /* Transición suave al cambiar de categoría o territorio */
+        .category-transition-wrap {
+            transition: opacity 0.22s cubic-bezier(0.4, 0, 0.2, 1), transform 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+            will-change: opacity, transform;
+        }
+        .category-transition-out {
+            opacity: 0;
+            transform: translateY(6px);
+        }
+        @keyframes cardCascadeIn {
+            0% {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            100% {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        .party-card-enter {
+            opacity: 0;
+            animation: cardCascadeIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+        @keyframes titleReveal {
+            0% {
+                opacity: 0;
+                transform: translateX(-6px);
+            }
+            100% {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+        .title-animate-in {
+            animation: titleReveal 0.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
     </style>
 </head>
 <body class="bg-rnlight text-slate-800 font-sans min-h-screen flex flex-col antialiased">
@@ -649,6 +686,7 @@
         let datosCacheGlobal = [];
         let ultimoHashDatos = "";
         let sincronizando = false;
+        let timerTransicionCategoria = null;
         const memoriaCachePorAnio = new Map();
         const COLUMNAS_TABLERO = 'id,anio,tipo_eleccion,localidad,tipo_entidad,circuito_id,categoria,mesas_procesadas,porcentaje_participacion,lista_id,nombre_lista,votos,votos_blanco,votos_nulos';
 
@@ -1139,7 +1177,12 @@
             document.getElementById('context-badge-year').innerText = anio;
             document.getElementById('context-badge-kind').innerText = etiquetasTipoEleccion[tipoEleccion] || tipoEleccion;
             document.getElementById('context-badge-territory').innerText = `${circuito} · ${locText}`;
-            document.getElementById('context-title-category').innerText = catText;
+
+            const titleEl = document.getElementById('context-title-category');
+            titleEl.classList.remove('title-animate-in');
+            void titleEl.offsetWidth;
+            titleEl.innerText = catText;
+            titleEl.classList.add('title-animate-in');
         }
 
         function actualizarBarrasKPI(mesasText, partText) {
@@ -1802,17 +1845,36 @@
         function cargarDatosPublicos() {
             actualizarBannerContexto();
             const categoria = document.getElementById('filter-category').value;
-            if (!categoria) {
-                consolidadoCategoriaActual = null;
-                partidosSeleccionadosKeys.clear();
-                renderizarChecklistPartidos([]);
-                renderizarResultadosUnicos([]);
+            const seccionResultados = document.querySelector('main section');
+
+            const ejecutarRender = () => {
+                if (!categoria) {
+                    consolidadoCategoriaActual = null;
+                    partidosSeleccionadosKeys.clear();
+                    renderizarChecklistPartidos([]);
+                    renderizarResultadosUnicos([]);
+                    return;
+                }
+
+                const rowsTerritorio = filtrarPorTerritorioSeleccionado();
+                const filtrados = resolverSubconjuntoCategoriaTerritorio(rowsTerritorio, categoria);
+                renderizarResultadosUnicos(filtrados);
+            };
+
+            if (!seccionResultados) {
+                ejecutarRender();
                 return;
             }
 
-            const rowsTerritorio = filtrarPorTerritorioSeleccionado();
-            const filtrados = resolverSubconjuntoCategoriaTerritorio(rowsTerritorio, categoria);
-            renderizarResultadosUnicos(filtrados);
+            seccionResultados.classList.add('category-transition-wrap', 'category-transition-out');
+            clearTimeout(timerTransicionCategoria);
+
+            timerTransicionCategoria = setTimeout(() => {
+                ejecutarRender();
+                requestAnimationFrame(() => {
+                    seccionResultados.classList.remove('category-transition-out');
+                });
+            }, 160);
         }
 
         function renderizarResultadosUnicos(rawRows) {
@@ -1877,7 +1939,7 @@
                 if (chartInstance) {
                     chartInstance.data.labels = [];
                     chartInstance.data.datasets[0].data = [];
-                    chartInstance.update('none');
+                    chartInstance.update();
                 }
                 return;
             }
@@ -1925,7 +1987,7 @@
                 if (chartInstance) {
                     chartInstance.data.labels = [];
                     chartInstance.data.datasets[0].data = [];
-                    chartInstance.update('none');
+                    chartInstance.update();
                 }
                 return;
             }
@@ -1953,6 +2015,8 @@
                 const color = row.color;
                 const textContrastClass = ["#EAB308", "#FACC15"].includes(color) ? "text-slate-950" : "text-white";
                 const isFirst = row.posicionOficial === 1 && row.votos > 0;
+                const delayMs = Math.min(index * 45, 360);
+                const anchoObjetivo = Math.min(100, pctNum);
 
                 if (index < 8) {
                     labels.push(row.nombre);
@@ -1972,7 +2036,7 @@
                 }
 
                 tbody.innerHTML += `
-                    <div class="p-3 rounded-lg border ${isFirst ? 'bg-slate-50 border-slate-300 shadow-xs' : 'bg-slate-50/60 border-slate-200/70'} hover:bg-slate-50 transition" style="${isFirst ? `border-left: 4px solid ${color};` : ''}">
+                    <div class="party-card-enter p-3 rounded-lg border ${isFirst ? 'bg-slate-50 border-slate-300 shadow-xs' : 'bg-slate-50/60 border-slate-200/70'} hover:bg-slate-50 transition" style="animation-delay: ${delayMs}ms; ${isFirst ? `border-left: 4px solid ${color};` : ''}">
                         <div class="flex items-center justify-between gap-3">
                             <div class="flex items-center gap-2.5 min-w-0">
                                 <span class="w-6 h-6 rounded-md text-[11px] font-black flex items-center justify-center flex-shrink-0 ${textContrastClass} shadow-xs" style="background-color: ${color};">
@@ -1988,9 +2052,15 @@
                             </div>
                         </div>
                         <div class="w-full h-2 bg-slate-200/70 rounded-full overflow-hidden mt-2.5">
-                            <div class="h-full rounded-full transition-all duration-500" style="width: ${Math.min(100, pctNum)}%; background-color: ${color};"></div>
+                            <div class="party-progress-fill h-full rounded-full transition-all duration-500" data-target-width="${anchoObjetivo}%" style="width: 0%; background-color: ${color};"></div>
                         </div>
                     </div>`;
+            });
+
+            requestAnimationFrame(() => {
+                tbody.querySelectorAll('.party-progress-fill').forEach(bar => {
+                    bar.style.width = bar.dataset.targetWidth;
+                });
             });
 
             const votosRestantes = Math.max(0, totalAfirmativosCategoria - totalSeleccionados);
@@ -2006,7 +2076,7 @@
                 chartInstance.data.labels = labels;
                 chartInstance.data.datasets[0].data = votosArr;
                 chartInstance.data.datasets[0].backgroundColor = chartColors;
-                chartInstance.update('none');
+                chartInstance.update();
             } else {
                 chartInstance = new Chart(ctx, {
                     type: 'doughnut',
@@ -2023,7 +2093,10 @@
                     options: {
                         responsive: true,
                         maintainAspectRatio: false,
-                        animation: false,
+                        animation: {
+                            duration: 500,
+                            easing: 'easeOutQuart'
+                        },
                         cutout: '62%',
                         plugins: {
                             legend: { display: false },
