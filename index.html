@@ -250,6 +250,7 @@
                             <select id="filter-election-kind" onchange="cambiarTipoEleccionPublico()" class="w-full bg-blue-50/70 hover:bg-blue-50 border border-blue-200 rounded-lg px-3 py-2.5 text-sm font-bold text-rnblue focus:ring-2 focus:ring-rnblue focus:outline-none transition cursor-pointer">
                                 <option value="Provincial" selected>Provincial</option>
                                 <option value="General">General (Distrito RN)</option>
+                                <option value="General (Segunda Vuelta)">General (Segunda Vuelta)</option>
                                 <option value="PASO">PASO (Distrito RN)</option>
                             </select>
                         </div>
@@ -559,6 +560,7 @@
                             <div id="rep-kinds-list" class="p-2.5 border-t border-slate-100 bg-slate-50/70 space-y-1 text-[11px]">
                                 <label class="flex items-center gap-1.5 px-1.5 py-1 rounded hover:bg-white cursor-pointer font-semibold"><input type="checkbox" value="PASO" onchange="actualizarContadoresConstructor()" class="rounded text-rnblue"> P.A.S.O. (Distrito RN)</label>
                                 <label class="flex items-center gap-1.5 px-1.5 py-1 rounded hover:bg-white cursor-pointer font-semibold"><input type="checkbox" value="General" onchange="actualizarContadoresConstructor()" class="rounded text-rnblue"> GENERALES (Distrito RN)</label>
+                                <label class="flex items-center gap-1.5 px-1.5 py-1 rounded hover:bg-white cursor-pointer font-semibold"><input type="checkbox" value="General (Segunda Vuelta)" onchange="actualizarContadoresConstructor()" class="rounded text-rnblue"> GENERAL (SEGUNDA VUELTA)</label>
                                 <label class="flex items-center gap-1.5 px-1.5 py-1 rounded hover:bg-white cursor-pointer font-semibold"><input type="checkbox" value="Provincial" checked onchange="actualizarContadoresConstructor()" class="rounded text-rnblue"> PROVINCIALES / MUNICIPALES</label>
                             </div>
                         </details>
@@ -710,15 +712,17 @@
 
         const TIPO_CONVENCIONALES_2026 = "Convencionales Constituyentes (Bariloche)";
         const CODIGO_CAT_CONVENCIONALES_2026 = "CCB";
+        const TIPO_SEGUNDA_VUELTA = "General (Segunda Vuelta)";
 
         const etiquetasTipoEleccion = {
             "Provincial": "Provincial",
             "General": "General (Distrito RN)",
+            [TIPO_SEGUNDA_VUELTA]: "General (Segunda Vuelta)",
             "PASO": "PASO (Distrito RN)",
             [TIPO_CONVENCIONALES_2026]: TIPO_CONVENCIONALES_2026
         };
 
-        const ordenTiposEleccionUI = ["Provincial", "General", "PASO", TIPO_CONVENCIONALES_2026];
+        const ordenTiposEleccionUI = ["Provincial", "General", TIPO_SEGUNDA_VUELTA, "PASO", TIPO_CONVENCIONALES_2026];
 
         const nombresCategorias = {
             "GOB": "Gobernador / Vice",
@@ -873,8 +877,13 @@
         const ordenCategorias = ["GOB", "LEGP", "LEGC", "INT", "CON", "TDC", "COF", "VCF", CODIGO_CAT_CONVENCIONALES_2026, "PRE", "SEN", "DIP", "PMN", "PMR"];
         const codigosNacionales = ["PRE", "SEN", "DIP", "PMN", "PMR"];
 
+        function esSegundaVuelta(tipo) {
+            const n = normalizarTexto(tipo);
+            return tipo === TIPO_SEGUNDA_VUELTA || n.includes("segunda vuelta") || n.includes("balotaje");
+        }
+
         function esEleccionNacional(tipo) {
-            return tipo === "General" || tipo === "PASO";
+            return tipo === "General" || tipo === "PASO" || esSegundaVuelta(tipo);
         }
 
         function esTipoConvencionales2026(tipo, anio) {
@@ -1088,11 +1097,18 @@
                 const catNorm = normalizarCodigoCategoria(d.categoria);
                 const esCatNac = codigosNacionales.includes(catNorm);
                 const esConv = esFilaConvencionales2026(d);
+                const esRow2da = esSegundaVuelta(d.tipo_eleccion);
 
                 if (tipoEleccion === TIPO_CONVENCIONALES_2026) {
                     return esConv;
                 }
                 if (esConv) {
+                    return false;
+                }
+                if (esSegundaVuelta(tipoEleccion)) {
+                    return esRow2da;
+                }
+                if (esRow2da) {
                     return false;
                 }
                 if (tipoEleccion === "PASO") return d.tipo_eleccion === "PASO";
@@ -1155,6 +1171,7 @@
             const items = [
                 { value: "PASO", label: "P.A.S.O. (Distrito RN)" },
                 { value: "General", label: "GENERALES (Distrito RN)" },
+                { value: TIPO_SEGUNDA_VUELTA, label: "GENERAL (SEGUNDA VUELTA)" },
                 { value: "Provincial", label: "PROVINCIALES / MUNICIPALES" }
             ];
 
@@ -2438,7 +2455,7 @@
                     return;
                 }
 
-                const ordenTipos = { "PASO": 1, "General": 2, "Provincial": 3, [TIPO_CONVENCIONALES_2026]: 4 };
+                const ordenTipos = { "PASO": 1, "General": 2, [TIPO_SEGUNDA_VUELTA]: 3, "Provincial": 4, [TIPO_CONVENCIONALES_2026]: 5 };
                 const tiposOrdenados = [...tiposSel].sort((a, b) => (ordenTipos[a] || 9) - (ordenTipos[b] || 9));
 
                 const paresConsulta = [];
@@ -2470,7 +2487,9 @@
                             ? "P.A.S.O"
                             : (c.tipo === "General"
                                 ? "GENERALES"
-                                : (c.tipo === TIPO_CONVENCIONALES_2026 ? "CONV. CONST. BRC" : "PROVINCIAL"));
+                                : (esSegundaVuelta(c.tipo)
+                                    ? "2DA VUELTA"
+                                    : (c.tipo === TIPO_CONVENCIONALES_2026 ? "CONV. CONST. BRC" : "PROVINCIAL")));
                         const partesLabel = [];
                         if (aniosSel.length > 1) partesLabel.push(c.anio);
                         if (tiposOrdenados.length > 1 || aniosSel.length === 1) partesLabel.push(etiquetaTipo);

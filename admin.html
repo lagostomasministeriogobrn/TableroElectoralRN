@@ -243,6 +243,7 @@
                         <select id="admin-election-kind" onchange="cambiarTipoEleccionAdmin()" class="w-full bg-slate-50 border border-slate-200 rounded px-2 py-2 text-xs font-semibold text-rnblue">
                             <option value="Provincial" selected>Provincial</option>
                             <option value="General">General (Nacional)</option>
+                            <option value="General (Segunda Vuelta)">General (Segunda Vuelta)</option>
                             <option value="PASO">PASO (Nacional)</option>
                         </select>
                     </div>
@@ -324,13 +325,12 @@
 
         const TIPO_CONVENCIONALES_2026 = "Convencionales Constituyentes (Bariloche)";
         const CODIGO_CAT_CONVENCIONALES_2026 = "CCB";
+        const TIPO_SEGUNDA_VUELTA = "General (Segunda Vuelta)";
 
         let importacionEnMemoria = null;
         let categoriaEnEdicion = null;
         let pdfJsPromise = null;
 
-        // Acumulador multi-categoría por Circuito y Departamento:
-        // { [circuito]: { [depto]: { depto, circuito, mesasEsc, mesasTot, inscriptos, partPct, categorias: { [catCode]: { code, label, blanco, nulos, parties } } } } }
         let acumuladorDepartamentos = {};
 
         const MAPA_DEPTO_A_CIRCUITO_RN = {
@@ -493,7 +493,6 @@
             "contralmirante cordero": "Alto Valle Oeste"
         };
 
-        // --- LECTOR BINARIO BIFF8 NATIVO PARA PLANILLAS .XLS DE LA CNE ---
         function decodeRKValue(rk) {
             const fX100 = rk & 1;
             const fInt = rk & 2;
@@ -658,9 +657,7 @@
             }
             return rows;
         }
-        // --- FIN LECTOR BIFF8 ---
 
-        // --- LÓGICA DEL CONSOLIDADOR DEPARTAMENTO -> CIRCUITO ---
         function normalizarNombreDepartamentoRN(rawDepto) {
             const d = normalizarTexto(rawDepto)
                 .replace(/^dpto\.?\s*/i, "")
@@ -1131,10 +1128,14 @@
             renderCircuitosAcumulados();
             document.getElementById('admin-status').innerText = "Acumulador de departamentos vaciado.";
         }
-        // --- FIN LÓGICA CONSOLIDADOR ---
+
+        function esSegundaVuelta(tipo) {
+            const n = normalizarTexto(tipo);
+            return tipo === TIPO_SEGUNDA_VUELTA || n.includes("segunda vuelta") || n.includes("balotaje");
+        }
 
         function esEleccionNacional(tipo) {
-            return tipo === "General" || tipo === "PASO";
+            return tipo === "General" || tipo === "PASO" || esSegundaVuelta(tipo);
         }
 
         function esTipoConvencionalesAdmin(tipo, anio) {
@@ -1159,6 +1160,7 @@
             const opciones = [
                 { value: "Provincial", text: "Provincial" },
                 { value: "General", text: "General (Nacional)" },
+                { value: TIPO_SEGUNDA_VUELTA, text: TIPO_SEGUNDA_VUELTA },
                 { value: "PASO", text: "PASO (Nacional)" }
             ];
             if (es2026) {
@@ -1741,64 +1743,115 @@
                 if (filtrados.length > 0) {
                     let row = filtrados[0];
                     document.getElementById('admin-locality').value = row.localidad || localidad;
-                    document.getElementById('admin-mesas').value = row.mesas_procesadas || "0";
+                    if (row.tipo_entidad) {
+                        document.getElementById('admin-entity-type').value = row.tipo_entidad;
+                    }
+                    document.getElementById('admin-mesas').value = row.mesas_procesadas || "0 / 0";
                     document.getElementById('admin-participacion').value = row.porcentaje_participacion || "0.00%";
                     document.getElementById('admin-subvalidos').value = `Blanco: ${row.votos_blanco || 0} | Nulos: ${row.votos_nulos || 0}`;
-                    if (row.tipo_entidad) document.getElementById('admin-entity-type').value = row.tipo_entidad;
-                    
-                    if (!esTotalGeneral(localidad) && row.circuito_id) {
+                    if (row.circuito_id) {
                         const selCirc = document.getElementById('admin-circuit');
-                        if (Array.from(selCirc.options).some(o => normalizarTexto(o.value) === normalizarTexto(row.circuito_id))) {
-                            selCirc.value = Array.from(selCirc.options).find(o => normalizarTexto(o.value) === normalizarTexto(row.circuito_id)).value;
+                        if (Array.from(selCirc.options).some(o => o.value === row.circuito_id)) {
+                            selCirc.value = row.circuito_id;
                         }
                     }
-
                     renderPartiesRows(filtrados);
-                    document.getElementById('admin-status').innerText = `✓ Datos de "${row.localidad || localidad}" (${tipoEleccion} - ${circuitoSeleccionado}) cargados.`;
+                    document.getElementById('admin-status').innerText = `✓ Cargados ${filtrados.length} registros para "${row.localidad}" (${tipoEleccion} · ${anio}).`;
                     return;
                 }
             }
 
-            renderPartiesRows([]);
             document.getElementById('admin-mesas').value = "0 / 0";
             document.getElementById('admin-participacion').value = "0.00%";
             document.getElementById('admin-subvalidos').value = "Blanco: 0 | Nulos: 0";
-            document.getElementById('admin-status').innerText = `ℹ️ Sin datos previos para "${localidad}" (${tipoEleccion} - ${circuitoSeleccionado}).`;
+            renderPartiesRows([]);
+            document.getElementById('admin-status').innerText = `Sin datos cargados para "${localidad}" en ${tipoEleccion} ${anio}. Podés importar o cargar manualmente.`;
+        }
+
+        function limpiarCachePublico(anio) {
+            const a = parseInt(anio, 10);
+            try {
+                sessionStorage.removeItem(`dae_rn_cache_anio_${a}`);
+                sessionStorage.removeItem('dae_rn_catalogo_partidos');
+            } catch (_) {}
         }
 
         async function guardarBloqueCategoriaEnSupabase({ anio, tipoEleccion, localidad, tipoEntidad, circuito_id, categoria, mesas, participacion, blanco, nulos, parties }) {
+            const catNormalizada = normalizarCodigoCategoriaAdmin(categoria);
+
             let delQuery = supabaseClient
                 .from('resultados_mesas')
                 .delete()
                 .eq('anio', anio)
-                .eq('tipo_eleccion', tipoEleccion)
-                .ilike('localidad', localidad)
-                .ilike('circuito_id', circuito_id)
-                .eq('categoria', categoria);
+                .eq('localidad', localidad)
+                .eq('categoria', catNormalizada);
 
-            let { error: errDel } = await delQuery;
-            if (errDel) throw new Error(errDel.message);
+            if (esTotalGeneral(localidad)) {
+                delQuery = delQuery.eq('circuito_id', circuito_id);
+            }
 
-            const rows = parties.map(p => ({
+            const { error: delError } = await delQuery;
+            if (delError) throw new Error(delError.message);
+
+            const filasParaInsertar = parties.map((p, idx) => ({
                 anio,
                 tipo_eleccion: tipoEleccion,
                 localidad,
                 tipo_entidad: tipoEntidad,
                 circuito_id,
-                categoria,
-                mesa_numero: 1,
+                categoria: catNormalizada,
                 mesas_procesadas: mesas,
                 porcentaje_participacion: participacion,
-                lista_id: p.lista_id,
+                lista_id: parseInt(p.lista_id) || (idx + 1),
                 nombre_lista: p.nombre_lista,
-                votos: p.votos,
+                votos: parseInt(p.votos) || 0,
                 votos_blanco: blanco,
                 votos_nulos: nulos
             }));
 
-            if (rows.length > 0) {
-                let { error: errIns } = await supabaseClient.from('resultados_mesas').insert(rows);
-                if (errIns) throw new Error(errIns.message);
+            if (filasParaInsertar.length > 0) {
+                const { error: insError } = await supabaseClient.from('resultados_mesas').insert(filasParaInsertar);
+                if (insError) throw new Error(insError.message);
+            }
+
+            limpiarCachePublico(anio);
+        }
+
+        async function saveAdminData() {
+            const anio = parseInt(document.getElementById('admin-year').value);
+            const tipoEleccion = document.getElementById('admin-election-kind').value;
+            let localidad = document.getElementById('admin-locality').value.trim();
+            if (!localidad) {
+                alert("Ingresá una Localidad o Paraje antes de guardar.");
+                return;
+            }
+            if (esTotalGeneral(localidad)) {
+                localidad = "Provincial General";
+                document.getElementById('admin-locality').value = localidad;
+            }
+
+            const tipoEntidad = document.getElementById('admin-entity-type').value;
+            const categoria = normalizarCodigoCategoriaAdmin(document.getElementById('admin-election-type').value);
+            const circuito_id = document.getElementById('admin-circuit').value;
+            const mesas = document.getElementById('admin-mesas').value.trim() || "0 / 0";
+            const participacion = document.getElementById('admin-participacion').value.trim() || "0.00%";
+            const { parties, blanco, nulos } = leerFilasActualesDelDOM();
+
+            try {
+                await guardarBloqueCategoriaEnSupabase({
+                    anio, tipoEleccion, localidad, tipoEntidad, circuito_id, categoria, mesas, participacion, blanco, nulos, parties
+                });
+
+                if (importacionEnMemoria && importacionEnMemoria.categorias[categoria]) {
+                    importacionEnMemoria.categorias[categoria].parties = parties;
+                    importacionEnMemoria.categorias[categoria].blanco = blanco;
+                    importacionEnMemoria.categorias[categoria].nulos = nulos;
+                }
+
+                document.getElementById('admin-status').innerText = `✓ ¡Guardado en la nube (${localidad} · ${categoria} · ${tipoEleccion} ${anio})!`;
+                alert("¡Datos guardados correctamente en la nube!");
+            } catch (err) {
+                alert("Error al guardar en la nube: " + err.message);
             }
         }
 
@@ -1809,13 +1862,8 @@
             const anio = parseInt(document.getElementById('admin-year').value);
             const tipoEleccion = document.getElementById('admin-election-kind').value;
             let localidad = document.getElementById('admin-locality').value.trim();
-            const tipoEntidad = document.getElementById('admin-entity-type').value;
-            const circuito_id = document.getElementById('admin-circuit').value;
-            const mesas = document.getElementById('admin-mesas').value.trim();
-            const participacion = document.getElementById('admin-participacion').value.trim();
-
             if (!localidad) {
-                alert("Ingresá el nombre de la Localidad antes de guardar.");
+                alert("Ingresá una Localidad o Paraje antes de guardar.");
                 return;
             }
             if (esTotalGeneral(localidad)) {
@@ -1823,13 +1871,18 @@
                 document.getElementById('admin-locality').value = localidad;
             }
 
-            const categorias = Object.values(importacionEnMemoria.categorias);
-            const btn = document.getElementById('btn-save-all-staged');
-            btn.disabled = true;
-            btn.innerText = "Guardando todas las categorías...";
+            const tipoEntidad = document.getElementById('admin-entity-type').value;
+            const circuito_id = document.getElementById('admin-circuit').value;
+            const mesas = document.getElementById('admin-mesas').value.trim() || "0 / 0";
+            const participacion = document.getElementById('admin-participacion').value.trim() || "0.00%";
+
+            const bloques = Object.values(importacionEnMemoria.categorias);
+            const btnAll = document.getElementById('btn-save-all-staged');
+            btnAll.disabled = true;
+            btnAll.innerText = "Guardando todas las categorías...";
 
             try {
-                for (const bloque of categorias) {
+                for (const bloque of bloques) {
                     await guardarBloqueCategoriaEnSupabase({
                         anio,
                         tipoEleccion,
@@ -1845,632 +1898,656 @@
                     });
                 }
 
-                const totalCats = categorias.length;
-                descartarImportacionEnMemoria(false);
                 document.getElementById('admin-status').innerText =
-                    `✓ ¡Las ${totalCats} categorías de "${localidad}" (${circuito_id} - ${anio}) se guardaron en Supabase!`;
-                alert(`¡Éxito! Se guardaron las ${totalCats} categorías de "${localidad}" (${circuito_id} - ${anio}) en Supabase.`);
+                    `✓ ¡Se guardaron ${bloques.length} categorías en la nube para "${localidad}" (${tipoEleccion} ${anio})!`;
+                alert(`¡Listo! Se guardaron las ${bloques.length} categorías en Supabase para "${localidad}".`);
+                descartarImportacionEnMemoria(false);
             } catch (err) {
-                alert("❌ Error al guardar en Supabase: " + err.message);
+                alert("Error al guardar todas las categorías: " + err.message);
             } finally {
-                btn.disabled = false;
-            }
-        }
-
-        function obtenerSiguienteValorEnFila(row, startIdx) {
-            for (let offset = 1; offset <= 3 && startIdx + offset < row.length; offset++) {
-                const v = String(row[startIdx + offset] ?? "").trim();
-                if (v) return { val: v, raw: row[startIdx + offset] };
-            }
-            return null;
-        }
-
-        // Extrae estructura de una planilla CNE (desde rows ya parseadas) sin tocar todavía la UI
-        function extraerDatosPlanillaCNE(rows, fileName = "Planilla") {
-            let anioDetectado = null;
-            let seccionDetectada = "";
-            let localidadDetectada = detectarLocalidadEnTitulo(rows) || "";
-            let participacionDetectada = "";
-            let mesasEsc = 0;
-            let mesasTot = 0;
-            let inscriptosDetectados = 0;
-            let tipoDetectado = null;
-            let categoriaMetaDetectada = null;
-
-            let headerRowIdx = -1;
-            let colNro = -1;
-            let colNombre = -1;
-            let columnasCategorias = [];
-            let colVotosExacta = -1;
-            let colVotosFallback = -1;
-
-            for (let i = 0; i < rows.length; i++) {
-                const row = rows[i].map(c => String(c ?? "").trim());
-                const rowJoined = row.join(" ").toUpperCase();
-
-                if (/\bCONVENCIONAL(ES)?\s+CONSTITUYENTE(S)?\b/i.test(rowJoined)) {
-                    tipoDetectado = TIPO_CONVENCIONALES_2026;
-                } else if (/\bELECCI[OÓ]N(ES)?\s+GENERALES?\b/i.test(rowJoined)) {
-                    tipoDetectado = "General";
-                } else if (/\bPRIMARIAS\b/i.test(rowJoined) || /P\.A\.S\.O/i.test(rowJoined) || /\bELECCI[OÓ]N(ES)?\s+PASO\b/i.test(rowJoined)) {
-                    tipoDetectado = "PASO";
-                }
-
-                const matchFecha = rowJoined.match(/FECHA\s+ELECCI[OÓ]N:\s*\d{1,2}\/\d{1,2}\/(\d{4})/i);
-                if (matchFecha) {
-                    anioDetectado = matchFecha[1];
-                }
-
-                for (let c = 0; c < row.length; c++) {
-                    const cellNorm = normalizarTexto(row[c]);
-                    const nextObj = obtenerSiguienteValorEnFila(rows[i], c);
-                    const nextVal = nextObj ? nextObj.val : "";
-
-                    if (cellNorm.includes("localidad electoral") && nextVal) {
-                        localidadDetectada = extraerNombreTrasGuion(nextVal);
-                    }
-                    if ((cellNorm.includes("seccion electoral") || cellNorm === "departamento" || cellNorm === "seccion" || cellNorm.startsWith("seccion:")) && nextVal) {
-                        seccionDetectada = extraerNombreTrasGuion(nextVal);
-                    }
-                    if (cellNorm === "total inscriptos" && nextVal) {
-                        inscriptosDetectados = limpiarNumeroEntero(nextVal);
-                    }
-                    if (cellNorm.includes("cargo") && nextVal) {
-                        const catCargo = mapearHeaderCategoria(nextVal);
-                        if (catCargo) categoriaMetaDetectada = catCargo;
-                    }
-                    if (cellNorm === "votantes" && nextObj) {
-                        let val = nextObj.val;
-                        if (typeof nextObj.raw === 'number' && nextObj.raw <= 1) {
-                            val = (nextObj.raw * 100).toFixed(2).replace(".", ",") + "%";
-                        } else if (!String(val).includes("%")) {
-                            val = String(val).replace(".", ",") + "%";
-                        } else {
-                            val = String(val).replace(".", ",");
-                        }
-                        participacionDetectada = val;
-                    }
-                    if ((cellNorm.includes("normal (padron") || cellNorm === "mesas") && nextVal) {
-                        const numMesas = parseInt(nextVal.replace(/[^\d]/g, ""), 10);
-                        if (!isNaN(numMesas) && numMesas > 0) {
-                            mesasEsc = numMesas;
-                            mesasTot = numMesas;
-                        }
-                    }
-                }
-
-                const idxAgrup = row.findIndex(c => {
-                    const n = normalizarTexto(c);
-                    return n.includes("agrupacion") || n.includes("partido") || n.includes("fuerza") || n === "lista" || n === "nombre";
-                });
-
-                if (idxAgrup !== -1) {
-                    headerRowIdx = i;
-                    colNombre = idxAgrup;
-                    const idxNro = row.findIndex((c, idx) => {
-                        if (idx === idxAgrup) return false;
-                        const n = normalizarTexto(c);
-                        return n === "nro" || n === "numero" || n === "lista_id" || n === "lista";
-                    });
-                    colNro = idxNro !== -1 ? idxNro : -1;
-
-                    for (let c = 0; c < row.length; c++) {
-                        if (c === colNombre || c === colNro) continue;
-                        const cellText = row[c];
-                        if (!cellText) continue;
-                        const n = normalizarTexto(cellText);
-
-                        const esPorcentaje = n.includes("[%]") || n.includes("%") || n.includes("porcentaje");
-                        if (n === "votos") {
-                            colVotosExacta = c;
-                        } else if (!esPorcentaje && n.includes("voto") && colVotosFallback === -1) {
-                            colVotosFallback = c;
-                        } else if (!esPorcentaje) {
-                            const code = mapearHeaderCategoria(cellText);
-                            if (code) {
-                                columnasCategorias.push({ colIdx: c, code: code, label: cellText.trim() });
-                            }
-                        }
-                    }
-                    break;
-                }
-            }
-
-            const colVotosFinal = colVotosExacta !== -1 ? colVotosExacta : colVotosFallback;
-            if (headerRowIdx !== -1 && columnasCategorias.length === 0 && colVotosFinal !== -1) {
-                const catActual = categoriaMetaDetectada
-                    || normalizarCodigoCategoriaAdmin(document.getElementById('admin-election-type').value)
-                    || "GOB";
-                columnasCategorias.push({ colIdx: colVotosFinal, code: catActual, label: catActual });
-            }
-
-            if (headerRowIdx === -1 || columnasCategorias.length === 0) {
-                return null;
-            }
-
-            let resultadosPorCategoria = {};
-            columnasCategorias.forEach(cat => {
-                resultadosPorCategoria[cat.code] = {
-                    code: cat.code,
-                    label: cat.label,
-                    parties: [],
-                    blanco: 0,
-                    nulos: 0
-                };
-            });
-
-            const esFormatoPASOConSubtotales = rows.slice(headerRowIdx + 1).some(r => {
-                const n = normalizarTexto(String(r[colNombre] ?? "").trim());
-                return n.startsWith("total ");
-            });
-            let agrupacionPASOActual = "";
-
-            for (let i = headerRowIdx + 1; i < rows.length; i++) {
-                const nroRaw = colNro !== -1 ? String(rows[i][colNro] ?? "").trim() : "";
-                const nombreRaw = String(rows[i][colNombre] ?? "").trim();
-
-                if (!nombreRaw) continue;
-
-                const nombreNorm = normalizarTexto(nombreRaw);
-                if (nombreNorm === "votos" || nombreNorm === "voto" || nombreNorm.startsWith("votos general") || nombreNorm.startsWith("votos validos") || nombreNorm.startsWith("votos afirmativos")) {
-                    continue;
-                }
-                if (nombreNorm === "totales" || nombreNorm === "total" || nombreNorm.startsWith("totales ") || nombreNorm.startsWith("total general") || nombreNorm.startsWith("total votos") || nombreNorm.includes("afirmativos")) {
-                    break;
-                }
-
-                const esSubtotalAgrupacion = nombreNorm.startsWith("total ");
-                if (esSubtotalAgrupacion) {
-                    agrupacionPASOActual = "";
-                    continue;
-                }
-
-                const tieneVotosEnAlgunaCat = columnasCategorias.some(cat => String(rows[i][cat.colIdx] ?? "").trim() !== "");
-                if (!tieneVotosEnAlgunaCat && esFormatoPASOConSubtotales && !nombreNorm.includes("blanco") && !nombreNorm.includes("nulo") && !nombreNorm.includes("recurrido") && !nombreNorm.includes("impugnado")) {
-                    agrupacionPASOActual = nombreRaw;
-                    continue;
-                }
-
-                columnasCategorias.forEach(cat => {
-                    const cellRaw = rows[i][cat.colIdx];
-                    const cellStr = String(cellRaw ?? "").trim();
-                    const votos = parsearVotosColumnaExacta(cellRaw) || 0;
-                    const bucket = resultadosPorCategoria[cat.code];
-
-                    if (nombreNorm.includes("blanco")) {
-                        bucket.blanco += votos;
-                    } else if (nombreNorm.includes("nulo") || nombreNorm.includes("recurrido") || nombreNorm.includes("impugnado")) {
-                        bucket.nulos += votos;
-                    } else if (cellStr !== "") {
-                        const listaId = parsearListaId(nroRaw, bucket.parties.length + 1);
-                        let nombreFinal = nombreRaw;
-                        if (agrupacionPASOActual && !normalizarTexto(nombreRaw).includes(normalizarTexto(agrupacionPASOActual))) {
-                            nombreFinal = `${agrupacionPASOActual} - ${nombreRaw}`;
-                        }
-                        bucket.parties.push({
-                            lista_id: listaId,
-                            nombre_lista: nombreFinal,
-                            votos: votos
-                        });
-                    }
-                });
-            }
-
-            // Buscar departamento por prioridad: Sección Electoral -> Localidad -> Nombre de archivo -> Encabezado de filas
-            let deptoDetectado = normalizarNombreDepartamentoRN(seccionDetectada)
-                || normalizarNombreDepartamentoRN(localidadDetectada)
-                || normalizarNombreDepartamentoRN(fileName);
-
-            if (!deptoDetectado) {
-                for (let i = 0; i < Math.min(rows.length, 15); i++) {
-                    const filaUnida = (rows[i] || []).join(" ");
-                    const candidato = normalizarNombreDepartamentoRN(filaUnida);
-                    if (candidato) {
-                        deptoDetectado = candidato;
-                        break;
-                    }
-                }
-            }
-
-            return {
-                fileName,
-                anioDetectado,
-                tipoDetectado,
-                seccionDetectada,
-                localidadDetectada,
-                deptoDetectado,
-                participacionDetectada,
-                mesasEsc,
-                mesasTot,
-                inscriptosDetectados,
-                columnasCategorias,
-                resultadosPorCategoria
-            };
-        }
-
-        function leerWorkbookOPlanilla(arrayBuffer) {
-            let workbook = null;
-            if (typeof XLSX !== 'undefined') {
-                try {
-                    workbook = XLSX.read(arrayBuffer, { type: 'array' });
-                } catch (_) {
-                    workbook = null;
-                }
-            }
-            if (workbook && workbook.SheetNames && workbook.SheetNames.length > 0) {
-                const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
-                const rows = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: "" });
-                return { workbook, rows };
-            }
-            const biffRows = leerFilasDesdeBIFF8(arrayBuffer);
-            if (biffRows && biffRows.length > 0) {
-                return { workbook: null, rows: biffRows };
-            }
-            return { workbook: null, rows: null };
-        }
-
-        async function procesarLoteArchivosPlanilla(files) {
-            const parsedList = [];
-            for (const file of files) {
-                const buf = await file.arrayBuffer();
-                const { workbook, rows } = leerWorkbookOPlanilla(buf);
-                if (!rows) {
-                    alert(`No se pudo leer el archivo "${file.name}".`);
-                    continue;
-                }
-                const parsed = extraerDatosPlanillaCNE(rows, file.name);
-                if (!parsed) {
-                    alert(`No se reconocieron encabezados electorales en "${file.name}".`);
-                    continue;
-                }
-                parsedList.push(parsed);
-            }
-
-            if (parsedList.length === 0) return;
-
-            const p0 = parsedList[0];
-            if (p0.anioDetectado) {
-                const selYear = document.getElementById('admin-year');
-                if (Array.from(selYear.options).some(o => o.value === p0.anioDetectado)) {
-                    selYear.value = p0.anioDetectado;
-                }
-            }
-            actualizarTiposEleccionAdmin();
-            if (p0.tipoDetectado) {
-                document.getElementById('admin-election-kind').value = p0.tipoDetectado;
-                actualizarOpcionesCategoriaAdmin();
-                actualizarDivisionTerritorialAdmin();
-            }
-
-            let deptosCargados = 0;
-            for (const item of parsedList) {
-                if (item.deptoDetectado) {
-                    const circuitoDest = obtenerCircuitoDestinoDepto(item.deptoDetectado, p0.tipoDetectado);
-                    guardarDepartamentoEnAcumulador({
-                        depto: item.deptoDetectado,
-                        circuito: circuitoDest,
-                        mesasEsc: item.mesasEsc,
-                        mesasTot: item.mesasTot,
-                        inscriptos: item.inscriptosDetectados,
-                        partPct: parsearPorcentajeFloat(item.participacionDetectada),
-                        categoriasMap: item.resultadosPorCategoria
-                    });
-                    deptosCargados++;
-                }
-            }
-
-            if (deptosCargados > 0) {
-                renderCircuitosAcumulados();
-                const primerCircuito = obtenerCircuitoDestinoDepto(parsedList.find(x => x.deptoDetectado).deptoDetectado, p0.tipoDetectado);
-                cargarCircuitoCalculadoEnEditor(primerCircuito);
-                document.getElementById('admin-status').innerText =
-                    `✅ Se procesaron ${parsedList.length} archivo(s) (${deptosCargados} departamento/s sumado/s automáticamente). Revisá y guardá los Circuitos Generales.`;
-            } else {
-                aplicarPlanillaIndividualAEditor(p0);
-            }
-        }
-
-        function aplicarPlanillaIndividualAEditor(parsed) {
-            if (parsed.localidadDetectada) {
-                document.getElementById('admin-locality').value = parsed.localidadDetectada;
-                document.getElementById('admin-entity-type').value = "Municipio";
-                let circMapeado = MAPA_LOCALIDAD_CIRCUITO_RN[normalizarTexto(parsed.localidadDetectada)];
-                const tipoActual = document.getElementById('admin-election-kind').value;
-                if (circMapeado && esEleccionNacional(tipoActual) && ["Alto Valle Centro", "Alto Valle Este", "Alto Valle Oeste"].includes(circMapeado)) {
-                    circMapeado = "Alto Valle";
-                }
-                if (circMapeado && !esTipoConvencionalesAdmin(tipoActual, document.getElementById('admin-year').value)) {
-                    document.getElementById('admin-circuit').value = circMapeado;
-                }
-            }
-            if (parsed.mesasTot > 0) {
-                document.getElementById('admin-mesas').value = `${parsed.mesasEsc} / ${parsed.mesasTot}`;
-            }
-            if (parsed.participacionDetectada) {
-                document.getElementById('admin-participacion').value = parsed.participacionDetectada;
-            }
-
-            importacionEnMemoria = {
-                fileName: parsed.fileName,
-                categorias: parsed.resultadosPorCategoria
-            };
-
-            const primeraCat = parsed.columnasCategorias[0].code;
-            const selCat = document.getElementById('admin-election-type');
-            if (Array.from(selCat.options).some(o => o.value === primeraCat)) {
-                selCat.value = primeraCat;
-            }
-
-            actualizarBannerVistaPrevia();
-            mostrarCategoriaDesdeMemoria(primeraCat);
-        }
-
-        async function handleSmartUpload(event) {
-            const files = Array.from(event.target.files || []);
-            if (files.length === 0) return;
-
-            document.getElementById('admin-status').innerText = `⏳ Leyendo ${files.length} archivo(s)...`;
-
-            const todosPlanillas = files.every(f => /\.(xls|xlsx|ods)$/i.test(f.name));
-            if (todosPlanillas) {
-                try {
-                    await procesarLoteArchivosPlanilla(files);
-                } catch (err) {
-                    alert("Error al leer las planillas: " + err.message);
-                } finally {
-                    event.target.value = "";
-                }
-                return;
-            }
-
-            const file = files[0];
-            const fileName = file.name.toLowerCase();
-
-            if (file.type.startsWith('image/') || /\.(png|jpe?g|webp)$/i.test(fileName)) {
-                descartarImportacionEnMemoria(false);
-                await procesarImagenCaptura(file);
-                event.target.value = "";
-                return;
-            }
-
-            alert("Para carga múltiple simultánea seleccioná archivos .xls, .xlsx o .ods.");
-            event.target.value = "";
-        }
-
-        window.addEventListener('paste', async (event) => {
-            if (sessionStorage.getItem(SESSION_KEY) !== "ok") return;
-            const items = (event.clipboardData || event.originalEvent?.clipboardData)?.items || [];
-            for (const item of items) {
-                if (item.type.startsWith('image/')) {
-                    const blob = item.getAsFile();
-                    if (blob) {
-                        descartarImportacionEnMemoria(false);
-                        await procesarImagenCaptura(blob);
-                        break;
-                    }
-                }
-            }
-        });
-
-        async function saveAdminData() {
-            const anio = parseInt(document.getElementById('admin-year').value);
-            const tipoEleccion = document.getElementById('admin-election-kind').value;
-            let localidad = document.getElementById('admin-locality').value.trim();
-            const tipoEntidad = document.getElementById('admin-entity-type').value;
-            const categoria = normalizarCodigoCategoriaAdmin(document.getElementById('admin-election-type').value);
-            const circuito_id = document.getElementById('admin-circuit').value;
-            const mesas = document.getElementById('admin-mesas').value.trim();
-            const participacion = document.getElementById('admin-participacion').value.trim();
-            const { parties, blanco, nulos } = leerFilasActualesDelDOM();
-
-            if (!localidad) { alert("Por favor ingresa una localidad."); return; }
-
-            if (esTotalGeneral(localidad)) {
-                localidad = "Provincial General";
-                document.getElementById('admin-locality').value = localidad;
-            }
-
-            const btn = document.getElementById('btn-save-top');
-            if (btn) btn.innerText = "Guardando en Supabase...";
-
-            try {
-                if (parties.length === 0) {
-                    if (btn) btn.innerText = "Guardar Categoría Actual ☁️";
-                    alert("⚠️ No hay filas de listas para guardar.");
-                    return;
-                }
-
-                await guardarBloqueCategoriaEnSupabase({
-                    anio,
-                    tipoEleccion,
-                    localidad,
-                    tipoEntidad,
-                    circuito_id,
-                    categoria,
-                    mesas,
-                    participacion,
-                    blanco,
-                    nulos,
-                    parties
-                });
-
-                if (importacionEnMemoria && importacionEnMemoria.categorias[categoria]) {
-                    delete importacionEnMemoria.categorias[categoria];
-                    const restantes = Object.keys(importacionEnMemoria.categorias);
-                    if (restantes.length === 0) {
-                        descartarImportacionEnMemoria(false);
-                    } else {
-                        actualizarBannerVistaPrevia();
-                        document.getElementById('admin-election-type').value = restantes[0];
-                        mostrarCategoriaDesdeMemoria(restantes[0]);
-                    }
-                }
-
-                if (btn) btn.innerText = "Guardar Categoría Actual ☁️";
-                document.getElementById('admin-status').innerText = `✓ ¡Guardado con éxito: "${localidad}" (${categoria} - ${circuito_id})!`;
-                alert(`¡Los datos de ${localidad} (${categoria} - ${circuito_id}) se guardaron correctamente!`);
-            } catch (err) {
-                if (btn) btn.innerText = "Guardar Categoría Actual ☁️";
-                alert("❌ ERROR CRÍTICO de Supabase:\n" + err.message);
-                document.getElementById('admin-status').innerText = "⚠️ Error al guardar.";
+                btnAll.disabled = false;
+                btnAll.innerText = `Guardar Todas las Categorías en Vista Previa (${bloques.length}) ☁️`;
             }
         }
 
         async function resetCloudData() {
+            if (!confirm("¿Seguro que querés borrar esta categoría seleccionada de la nube?")) return;
             const anio = parseInt(document.getElementById('admin-year').value);
             const tipoEleccion = document.getElementById('admin-election-kind').value;
             let localidad = document.getElementById('admin-locality').value.trim();
+            if (esTotalGeneral(localidad)) localidad = "Provincial General";
             const categoria = normalizarCodigoCategoriaAdmin(document.getElementById('admin-election-type').value);
             const circuito_id = document.getElementById('admin-circuit').value;
 
-            if (confirm(`¿Estás seguro de borrar los datos para ${localidad} (${tipoEleccion} - ${circuito_id} - ${categoria}) del año ${anio}?`)) {
-                let delQuery = supabaseClient
-                    .from('resultados_mesas')
-                    .delete()
-                    .eq('anio', anio)
-                    .eq('tipo_eleccion', tipoEleccion)
-                    .ilike('localidad', localidad)
-                    .ilike('circuito_id', circuito_id)
-                    .eq('categoria', categoria);
+            let delQuery = supabaseClient
+                .from('resultados_mesas')
+                .delete()
+                .eq('anio', anio)
+                .eq('localidad', localidad)
+                .eq('categoria', categoria);
 
-                let { error } = await delQuery;
+            if (esTotalGeneral(localidad)) {
+                delQuery = delQuery.eq('circuito_id', circuito_id);
+            }
 
-                if (error) {
-                    alert("❌ Error al borrar: " + error.message);
-                    return;
+            let { error } = await delQuery;
+            if (!error) {
+                limpiarCachePublico(anio);
+                if (importacionEnMemoria && importacionEnMemoria.categorias[categoria]) {
+                    delete importacionEnMemoria.categorias[categoria];
+                    if (Object.keys(importacionEnMemoria.categorias).length === 0) {
+                        descartarImportacionEnMemoria(false);
+                    } else {
+                        actualizarBannerVistaPrevia();
+                    }
                 }
-                descartarImportacionEnMemoria(true);
-                alert("Datos eliminados correctamente.");
+                renderPartiesRows([]);
+                document.getElementById('admin-status').innerText = "Categoría borrada de la nube.";
+            } else {
+                alert("Error al borrar: " + error.message);
             }
         }
 
         async function eliminarLocalidadCompleta() {
             const anio = parseInt(document.getElementById('admin-year').value);
-            const tipoEleccion = document.getElementById('admin-election-kind').value;
-            const localidad = document.getElementById('admin-locality').value.trim();
-
-            if (!localidad || esTotalGeneral(localidad)) {
-                alert("Ingresá el nombre exacto de la localidad que querés eliminar.");
+            let localidad = document.getElementById('admin-locality').value.trim();
+            const circuito_id = document.getElementById('admin-circuit').value;
+            if (!localidad) {
+                alert("Ingresá el nombre de la localidad a eliminar.");
                 return;
             }
+            if (esTotalGeneral(localidad)) {
+                localidad = "Provincial General";
+            }
 
-            if (confirm(`¿Eliminar TODAS las categorías de "${localidad}" (${tipoEleccion}) para el año ${anio}?`)) {
-                const { error } = await supabaseClient
-                    .from('resultados_mesas')
-                    .delete()
-                    .eq('anio', anio)
-                    .eq('tipo_eleccion', tipoEleccion)
-                    .ilike('localidad', localidad);
+            const msgConfirm = esTotalGeneral(localidad)
+                ? `¿Seguro que querés eliminar TODOS los registros de "${localidad}" en el circuito "${circuito_id}" (${anio})?`
+                : `¿Seguro que querés eliminar TODOS los registros (todas las categorías) de "${localidad}" en el año ${anio}?`;
 
-                if (error) {
-                    alert("❌ Error al eliminar localidad: " + error.message);
-                    return;
-                }
-                descartarImportacionEnMemoria(true);
-                alert(`"${localidad}" (${tipoEleccion}) fue eliminada por completo del año ${anio}.`);
+            if (!confirm(msgConfirm)) return;
+
+            let delQuery = supabaseClient
+                .from('resultados_mesas')
+                .delete()
+                .eq('anio', anio)
+                .ilike('localidad', localidad);
+
+            if (esTotalGeneral(localidad)) {
+                delQuery = delQuery.eq('circuito_id', circuito_id);
+            }
+
+            let { error } = await delQuery;
+            if (!error) {
+                limpiarCachePublico(anio);
+                descartarImportacionEnMemoria(false);
+                renderPartiesRows([]);
+                document.getElementById('admin-status').innerText = `✓ Localidad "${localidad}" eliminada del año ${anio}.`;
+                alert(`Localidad "${localidad}" eliminada correctamente.`);
+            } else {
+                alert("Error al eliminar localidad: " + error.message);
             }
         }
 
-        async function descargarPDFAutomatico() {
-            try {
-                let { data, error } = await supabaseClient.from('resultados_mesas').select('*');
-                if (error) throw error;
-                if (!data || data.length === 0) { alert("No hay datos en la base de datos para generar el PDF."); return; }
-
-                let agrupados = {};
-                data.forEach(row => {
-                    let key = `AÑO: ${row.anio} (${row.tipo_eleccion || 'Provincial'}) | LOCALIDAD: ${row.localidad} | CAT: ${row.categoria} | CIRC/DEPTO: ${row.circuito_id}`;
-                    if (!agrupados[key]) {
-                        agrupados[key] = {
-                            mesas: row.mesas_procesadas || '0',
-                            participacion: row.porcentaje_participacion || '0.00%',
-                            blanco: row.votos_blanco || 0,
-                            nulos: row.votos_nulos || 0,
-                            listas: []
-                        };
-                    }
-                    agrupados[key].listas.push({
-                        lista_id: row.lista_id,
-                        nombre_lista: row.nombre_lista || 'Sin Nombre',
-                        votos: row.voton || row.votos || 0
-                    });
+        async function asegurarPdfJsCargado() {
+            if (window.pdfjsLib) return window.pdfjsLib;
+            if (!pdfJsPromise) {
+                pdfJsPromise = new Promise((resolve, reject) => {
+                    const script = document.createElement('script');
+                    script.src = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
+                    script.onload = () => {
+                        if (window.pdfjsLib) {
+                            window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+                                "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+                            resolve(window.pdfjsLib);
+                        } else {
+                            reject(new Error("PDF.js no se inicializó correctamente."));
+                        }
+                    };
+                    script.onerror = () => reject(new Error("No se pudo descargar PDF.js desde el CDN."));
+                    document.head.appendChild(script);
                 });
+            }
+            return pdfJsPromise;
+        }
 
-                const { jsPDF } = window.jspdf;
-                const doc = new jsPDF();
-                
-                let yPos = 20;
+        function reconstruirFilasDesdeItemsPdf(items) {
+            const porLinea = new Map();
+            items.forEach(item => {
+                const str = (item.str || "").trim();
+                if (!str) return;
+                const yKey = Math.round((item.transform ? item.transform[5] : 0) / 4);
+                const xPos = item.transform ? item.transform[4] : 0;
+                if (!porLinea.has(yKey)) porLinea.set(yKey, []);
+                porLinea.get(yKey).push({ x: xPos, str });
+            });
 
-                doc.setFillColor(57, 201, 55);
-                doc.rect(0, 0, 210, 15, "F");
-                doc.setFillColor(0, 99, 190);
-                doc.rect(0, 15, 210, 3, "F");
-
-                doc.setTextColor(255, 255, 255);
-                doc.setFontSize(10);
-                doc.setFont("helvetica", "bold");
-                doc.text("DIRECCIÓN DE ASUNTOS ELECTORALES - PROVINCIA DE RÍO NEGRO", 14, 10);
-
-                yPos = 28;
-                doc.setTextColor(15, 23, 42);
-                doc.setFontSize(16);
-                doc.text("Reporte Institucional de Resultados Electorales", 14, yPos);
-
-                yPos += 6;
-                doc.setFontSize(9);
-                doc.setTextColor(100, 116, 139);
-                doc.text(`Fecha de emisión: ${new Date().toLocaleString()}`, 14, yPos);
-                yPos += 10;
-
-                for (let [seccion, info] of Object.entries(agrupados)) {
-                    if (yPos > 250) { doc.addPage(); yPos = 20; }
-
-                    doc.setFontSize(11);
-                    doc.setFont("helvetica", "bold");
-                    doc.setTextColor(0, 99, 190);
-                    doc.text(seccion, 14, yPos);
-                    yPos += 4;
-
-                    info.listas.sort((a, b) => b.votos - a.votos);
-                    let totalValidos = info.listas.reduce((sum, l) => sum + l.votos, 0);
-                    let totalVotantes = totalValidos + info.blanco + info.nulos;
-
-                    let tableRows = [];
-                    info.listas.forEach(l => {
-                        let pct = totalValidos > 0 ? ((l.votos / totalValidos) * 100).toFixed(2) : "0.00";
-                        tableRows.push([`${l.nombre_lista} (Lista ${l.lista_id})`, l.votos.toLocaleString(), `${pct}%`]);
+            return Array.from(porLinea.entries())
+                .sort((a, b) => b[0] - a[0])
+                .map(([_, tokens]) => {
+                    tokens.sort((a, b) => a.x - b.x);
+                    const celdas = [];
+                    let actual = "";
+                    let prevEnd = null;
+                    tokens.forEach(t => {
+                        if (prevEnd !== null && (t.x - prevEnd) > 14) {
+                            celdas.push(actual.trim());
+                            actual = t.str;
+                        } else {
+                            actual += (actual ? " " : "") + t.str;
+                        }
+                        prevEnd = t.x + (t.str.length * 4.5);
                     });
+                    if (actual.trim()) celdas.push(actual.trim());
+                    return celdas;
+                })
+                .filter(fila => fila.length > 0);
+        }
 
-                    doc.autoTable({
-                        startY: yPos,
-                        head: [['Fuerza Política / Lista', 'Votos', 'Porcentaje']],
-                        body: tableRows,
-                        theme: 'grid',
-                        headStyles: { fillColor: [0, 99, 190], textColor: 255, fontStyle: 'bold' },
-                        styles: { fontSize: 9, cellPadding: 3 },
-                        columnStyles: { 1: { halign: 'right' }, 2: { halign: 'right' } }
-                    });
+        async function extraerFilasDePdf(file) {
+            const pdfjsLib = await asegurarPdfJsCargado();
+            const arrayBuffer = await file.arrayBuffer();
+            const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+            const todasLasFilas = [];
 
-                    yPos = doc.lastAutoTable.finalY + 6;
-                    doc.setFontSize(9);
-                    doc.setFont("helvetica", "normal");
-                    doc.setTextColor(51, 65, 85);
-                    doc.text(`Mesas Procesadas: ${info.mesas}   |   Participación: ${info.participacion}   |   Votantes: ${totalVotantes.toLocaleString()}`, 14, yPos);
-                    yPos += 5;
-                    doc.text(`Válidos: ${totalValidos.toLocaleString()}   |   Blanco: ${info.blanco.toLocaleString()}   |   Nulos: ${info.nulos.toLocaleString()}`, 14, yPos);
-                    yPos += 12;
+            for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+                const page = await pdf.getPage(pageNum);
+                const textContent = await page.getTextContent();
+                const filasPagina = reconstruirFilasDesdeItemsPdf(textContent.items || []);
+
+                if (filasPagina.length > 0) {
+                    todasLasFilas.push(...filasPagina);
+                } else {
+                    const viewport = page.getViewport({ scale: 2.0 });
+                    const canvas = document.createElement('canvas');
+                    canvas.width = viewport.width;
+                    canvas.height = viewport.height;
+                    const ctx = canvas.getContext('2d');
+                    await page.render({ canvasContext: ctx, viewport }).promise;
+                    const blob = await new Promise(res => canvas.toBlob(res, 'image/png'));
+                    await procesarImagenCaptura(blob);
+                    return [];
+                }
+            }
+            return todasLasFilas;
+        }
+
+        function detectarSeccionElectoralEnFilas(rows) {
+            for (let i = 0; i < Math.min(rows.length, 20); i++) {
+                const row = rows[i] || [];
+                for (let c = 0; c < row.length; c++) {
+                    const txt = String(row[c] ?? "").trim();
+                    if (!txt) continue;
+                    const norm = normalizarTexto(txt);
+                    if (norm.includes("seccion electoral") || norm.includes("sección electoral")) {
+                        const mismo = txt.match(/secci[oó]n\s+electoral\s*[:\-–—]?\s*(.+)$/i);
+                        if (mismo && mismo[1] && mismo[1].trim().length > 1) {
+                            return extraerNombreTrasGuion(mismo[1].trim());
+                        }
+                        for (let offset = 1; offset <= 3 && c + offset < row.length; offset++) {
+                            const val = String(row[c + offset] ?? "").trim();
+                            if (val && !normalizarTexto(val).startsWith("circuito")) {
+                                return extraerNombreTrasGuion(val);
+                            }
+                        }
+                    }
+                    const depto = normalizarNombreDepartamentoRN(txt);
+                    if (depto && (norm.startsWith("seccion") || norm.startsWith("sección") || norm.startsWith("dpto") || norm.startsWith("departamento"))) {
+                        return depto;
+                    }
+                }
+            }
+            return null;
+        }
+
+        function parsearFilasElectoralesAPlan(rows, nombreArchivo = "") {
+            let categoriesMap = {};
+            let mesasTotales = null;
+            let participacionDetectada = null;
+
+            for (let i = 0; i < Math.min(rows.length, 25); i++) {
+                const row = rows[i] || [];
+                for (let c = 0; c < row.length; c++) {
+                    const txt = String(row[c] ?? "").trim();
+                    const low = normalizarTexto(txt);
+                    if (low.includes("mesas")) {
+                        const matchM = txt.match(/(\d+\s*\/\s*\d+)/);
+                        if (matchM) mesasTotales = matchM[1].replace(/\s+/g, "");
+                        else if (c + 1 < row.length) {
+                            const nextVal = String(row[c + 1] ?? "").trim();
+                            if (/^\d+\s*\/\s*\d+$/.test(nextVal)) mesasTotales = nextVal.replace(/\s+/g, "");
+                        }
+                    }
+                    if (low.includes("participacion") || low.includes("participación")) {
+                        const matchP = txt.match(/(\d+[,\.]\d+\s*%?)/);
+                        if (matchP) participacionDetectada = matchP[1].includes("%") ? matchP[1] : matchP[1] + "%";
+                        else if (c + 1 < row.length) {
+                            const nextVal = String(row[c + 1] ?? "").trim();
+                            if (/^\d+[,\.]\d+%?$/.test(nextVal)) participacionDetectada = nextVal.includes("%") ? nextVal : nextVal + "%";
+                        }
+                    }
+                }
+            }
+
+            let headerRowIdx = -1;
+            let colNro = -1;
+            let colAgrup = -1;
+            let categoryCols = [];
+
+            for (let i = 0; i < rows.length; i++) {
+                const row = rows[i] || [];
+                let foundNro = -1;
+                let foundAgrup = -1;
+                let foundCats = [];
+
+                for (let c = 0; c < row.length; c++) {
+                    const cellText = String(row[c] ?? "").trim();
+                    const low = normalizarTexto(cellText);
+                    if (!low) continue;
+
+                    if (low.includes("nro") || low === "n°" || low === "num" || low === "lista" || low === "cod") {
+                        foundNro = c;
+                    }
+                    if (low.includes("agrupacion") || low.includes("agrupación") || low.includes("partido") || low.includes("alianza") || low.includes("frente") || low.includes("nombre")) {
+                        foundAgrup = c;
+                    }
+
+                    const mappedCat = mapearHeaderCategoria(cellText);
+                    if (mappedCat) {
+                        foundCats.push({ colIndex: c, code: mappedCat, label: cellText });
+                    }
                 }
 
-                const fechaActual = new Date().toISOString().slice(0, 10);
-                doc.save(`Reporte_Electoral_RioNegro_${fechaActual}.pdf`);
-            } catch (err) {
-                alert("Error al generar el PDF automático: " + err.message);
+                if (foundCats.length > 0 && (foundAgrup !== -1 || foundNro !== -1)) {
+                    headerRowIdx = i;
+                    colNro = foundNro;
+                    colAgrup = foundAgrup !== -1 ? foundAgrup : foundNro + 1;
+                    categoryCols = foundCats;
+                    break;
+                }
             }
+
+            if (headerRowIdx !== -1 && categoryCols.length > 0) {
+                categoryCols.forEach(cat => {
+                    categoriesMap[cat.code] = { code: cat.code, label: cat.label, parties: [], blanco: 0, nulos: 0 };
+                });
+
+                for (let r = headerRowIdx + 1; r < rows.length; r++) {
+                    const row = rows[r] || [];
+                    const nroRaw = colNro !== -1 ? row[colNro] : "";
+                    const agrupRaw = colAgrup !== -1 ? String(row[colAgrup] ?? "").trim() : "";
+                    const lowAgrup = normalizarTexto(agrupRaw);
+                    const lowNro = normalizarTexto(String(nroRaw ?? ""));
+
+                    const esBlanco = lowAgrup.includes("blanco") || lowNro.includes("blanco");
+                    const esNulo = lowAgrup.includes("nulo") || lowNro.includes("nulo");
+
+                    if (!esBlanco && !esNulo) {
+                        if (!agrupRaw) continue;
+                        if (
+                            lowAgrup.startsWith("total") ||
+                            lowAgrup.includes("votos validos") ||
+                            lowAgrup.includes("votos válidos") ||
+                            lowAgrup.includes("electores") ||
+                            lowAgrup.includes("mesas") ||
+                            lowAgrup.includes("impugnado") ||
+                            lowAgrup.includes("recurrido") ||
+                            lowAgrup.includes("comando") ||
+                            lowAgrup.includes("agrupacion") ||
+                            lowAgrup.includes("agrupación")
+                        ) continue;
+                    }
+
+                    const listaId = parsearListaId(nroRaw, r - headerRowIdx);
+
+                    categoryCols.forEach(cat => {
+                        const votosVal = parsearVotosColumnaExacta(row[cat.colIndex]);
+                        if (votosVal === null) return;
+
+                        if (esBlanco) {
+                            categoriesMap[cat.code].blanco += votosVal;
+                        } else if (esNulo) {
+                            categoriesMap[cat.code].nulos += votosVal;
+                        } else {
+                            categoriesMap[cat.code].parties.push({
+                                lista_id: listaId,
+                                nombre_lista: agrupRaw,
+                                votos: votosVal
+                            });
+                        }
+                    });
+                }
+
+                return { categoriesMap, mesasTotales, participacionDetectada };
+            }
+
+            let currentCatCode = normalizarCodigoCategoriaAdmin(document.getElementById('admin-election-type').value);
+            if (!categoriesMap[currentCatCode]) {
+                categoriesMap[currentCatCode] = { code: currentCatCode, label: currentCatCode, parties: [], blanco: 0, nulos: 0 };
+            }
+
+            rows.forEach((row, idx) => {
+                if (!row || row.length < 2) return;
+                const firstCol = String(row[0] ?? "").trim();
+                const secondCol = String(row[1] ?? "").trim();
+                const lowFirst = normalizarTexto(firstCol);
+                const lowSecond = normalizarTexto(secondCol);
+
+                if (lowFirst.includes("mesas")) {
+                    const matchM = firstCol.match(/(\d+\s*\/\s*\d+)/) || secondCol.match(/(\d+\s*\/\s*\d+)/);
+                    if (matchM) mesasTotales = matchM[1].replace(/\s+/g, "");
+                    return;
+                }
+                if (lowFirst.includes("participacion") || lowFirst.includes("participación")) {
+                    const matchP = firstCol.match(/(\d+[,\.]\d+\s*%?)/) || secondCol.match(/(\d+[,\.]\d+\s*%?)/);
+                    if (matchP) participacionDetectada = matchP[1].includes("%") ? matchP[1] : matchP[1] + "%";
+                    return;
+                }
+
+                if (lowFirst.includes("blanco")) {
+                    categoriesMap[currentCatCode].blanco += limpiarNumeroEntero(secondCol || row[2]);
+                    return;
+                }
+                if (lowFirst.includes("nulo")) {
+                    categoriesMap[currentCatCode].nulos += limpiarNumeroEntero(secondCol || row[2]);
+                    return;
+                }
+                if (!firstCol || lowFirst.startsWith("total") || lowFirst.includes("lista") || lowFirst.includes("nro") || lowFirst.includes("agrupacion")) {
+                    return;
+                }
+
+                let listaId = idx + 1;
+                let nombreLista = firstCol;
+                let votosRaw = secondCol;
+
+                if (/^\d+$/.test(firstCol) && secondCol) {
+                    listaId = parseInt(firstCol, 10);
+                    nombreLista = secondCol;
+                    votosRaw = row[2];
+                }
+
+                const votos = parsearVotosColumnaExacta(votosRaw);
+                if (votos !== null && nombreLista) {
+                    categoriesMap[currentCatCode].parties.push({
+                        lista_id: listaId,
+                        nombre_lista: nombreLista,
+                        votos
+                    });
+                }
+            });
+
+            return { categoriesMap, mesasTotales, participacionDetectada };
+        }
+
+        function detectarTipoEleccionEnFilas(rows, nombreArchivo = "") {
+            const sampleRows = (rows || []).slice(0, 12);
+            const joined = sampleRows.map(r => (r || []).map(c => String(c ?? "")).join(" ")).join(" ");
+            const joinedConArchivo = `${nombreArchivo} ${joined}`;
+
+            if (/\bCONVENCIONAL(ES)?\s+CONSTITUYENTE(S)?\b/i.test(joinedConArchivo)) {
+                return TIPO_CONVENCIONALES_2026;
+            } else if (/SEGUNDA\s+VUELTA|BALOTAJE/i.test(joinedConArchivo)) {
+                return TIPO_SEGUNDA_VUELTA;
+            } else if (/\bELECCI[OÓ]N(ES)?\s+GENERALES?\b/i.test(joinedConArchivo)) {
+                return "General";
+            } else if (/\bPRIMARIAS\b/i.test(joinedConArchivo) || /P\.A\.S\.O/i.test(joinedConArchivo) || /\bELECCI[OÓ]N(ES)?\s+PASO\b/i.test(joinedConArchivo)) {
+                return "PASO";
+            }
+            return null;
+        }
+
+        function detectarAnioEnFilas(rows, nombreArchivo = "") {
+            const matchArchivo = nombreArchivo.match(/\b(2015|2017|2019|2021|2023|2025|2026|2027)\b/);
+            if (matchArchivo) return matchArchivo[1];
+
+            for (let i = 0; i < Math.min(rows.length, 10); i++) {
+                const txt = (rows[i] || []).join(" ");
+                const matchAnio = txt.match(/\b(2015|2017|2019|2021|2023|2025|2026|2027)\b/);
+                if (matchAnio) return matchAnio[1];
+            }
+            return null;
+        }
+
+        async function leerArchivoComoFilas(file) {
+            const fileName = file.name.toLowerCase();
+            let rows = [];
+
+            if (fileName.endsWith('.json')) {
+                const text = await file.text();
+                const json = JSON.parse(text);
+                if (Array.isArray(json)) {
+                    rows = json.map(item => Object.values(item));
+                }
+            } else if (fileName.endsWith('.pdf')) {
+                rows = await extraerFilasDePdf(file);
+            } else if (fileName.endsWith('.odt')) {
+                const arrayBuffer = await file.arrayBuffer();
+                const zip = await JSZip.loadAsync(arrayBuffer);
+                const contentXml = await zip.file("content.xml").async("string");
+                const parser = new DOMParser();
+                const xmlDoc = parser.parseFromString(contentXml, "text/xml");
+                const tableRows = xmlDoc.getElementsByTagName("table:table-row");
+                for (let r = 0; r < tableRows.length; r++) {
+                    let rowData = [];
+                    const cells = tableRows[r].getElementsByTagName("table:table-cell");
+                    for (let c = 0; c < cells.length; c++) {
+                        let cellText = "";
+                        const ps = cells[c].getElementsByTagName("text:p");
+                        for (let p = 0; p < ps.length; p++) {
+                            cellText += (ps[p].textContent || "") + " ";
+                        }
+                        const repeat = parseInt(cells[c].getAttribute("table:number-columns-repeated") || "1", 10);
+                        for (let rep = 0; rep < Math.min(repeat, 50); rep++) {
+                            rowData.push(cellText.trim());
+                        }
+                    }
+                    if (rowData.some(x => x !== "")) rows.push(rowData);
+                }
+            } else {
+                const arrayBuffer = await file.arrayBuffer();
+                rows = leerFilasDesdeBIFF8(arrayBuffer) || [];
+                if (rows.length === 0) {
+                    const workbook = XLSX.read(arrayBuffer, { type: 'array' });
+                    const firstSheetName = workbook.SheetNames[0];
+                    const worksheet = workbook.Sheets[firstSheetName];
+                    rows = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: "" });
+                }
+            }
+
+            return rows;
+        }
+
+        function detectarDepartamentoDeArchivo(rows, fileName) {
+            const deptoEnFilas = detectarSeccionElectoralEnFilas(rows);
+            if (deptoEnFilas) {
+                const norm = normalizarNombreDepartamentoRN(deptoEnFilas);
+                if (norm) return norm;
+            }
+            const matchSecc = fileName.match(/secc[_\-\s]*0?(\d{1,2})/i);
+            if (matchSecc) {
+                const mapaSeccRN = {
+                    1: "Adolfo Alsina",
+                    2: "Avellaneda",
+                    3: "Bariloche",
+                    4: "Conesa",
+                    5: "El Cuy",
+                    6: "General Roca",
+                    7: "Ñorquinco",
+                    8: "Nueve de Julio",
+                    9: "Pichi Mahuida",
+                    10: "Pilcaniyeu",
+                    11: "San Antonio",
+                    12: "Valcheta",
+                    13: "Veinticinco de Mayo"
+                };
+                const num = parseInt(matchSecc[1], 10);
+                if (mapaSeccRN[num]) return mapaSeccRN[num];
+            }
+            return normalizarNombreDepartamentoRN(fileName.replace(/\.(xls|xlsx|ods|odt|csv|pdf|json)$/i, ""));
+        }
+
+        async function handleSmartUpload(event) {
+            const files = Array.from(event.target.files || []);
+            if (!files.length) return;
+
+            if (files.length === 1) {
+                const file = files[0];
+                const fileName = file.name.toLowerCase();
+                if (file.type.startsWith('image/') || /\.(png|jpg|jpeg|webp)$/i.test(fileName)) {
+                    await procesarImagenCaptura(file);
+                    event.target.value = "";
+                    return;
+                }
+            }
+
+            const statusEl = document.getElementById('admin-status');
+            let anioDetectadoGlobal = null;
+            let tipoDetectadoGlobal = null;
+            let circuitosAfectados = new Set();
+            let deptosProcesados = [];
+            let ultimoResultado = null;
+            let ultimoArchivo = "";
+
+            for (const file of files) {
+                const rows = await leerArchivoComoFilas(file);
+                if (!rows || rows.length === 0) continue;
+
+                const anioDetectado = detectarAnioEnFilas(rows, file.name);
+                if (anioDetectado && !anioDetectadoGlobal) {
+                    anioDetectadoGlobal = anioDetectado;
+                    document.getElementById('admin-year').value = anioDetectado;
+                }
+
+                const tipoDetectado = detectarTipoEleccionEnFilas(rows, file.name);
+                if (tipoDetectado && !tipoDetectadoGlobal) {
+                    tipoDetectadoGlobal = tipoDetectado;
+                }
+
+                const deptoDetectado = detectarDepartamentoDeArchivo(rows, file.name);
+                const parsed = parsearFilasElectoralesAPlan(rows, file.name);
+                const codigosCats = Object.keys(parsed.categoriesMap).filter(k => parsed.categoriesMap[k].parties.length > 0);
+
+                if (deptoDetectado && codigosCats.length > 0) {
+                    const tipoParaCircuito = tipoDetectado || document.getElementById('admin-election-kind').value;
+                    const circuitoDestino = obtenerCircuitoDestinoDepto(deptoDetectado, tipoParaCircuito);
+                    const { esc, tot } = parsearMesasPar(parsed.mesasTotales || "0 / 0");
+                    const partPct = parsearPorcentajeFloat(parsed.participacionDetectada || "0%");
+
+                    guardarDepartamentoEnAcumulador({
+                        depto: deptoDetectado,
+                        circuito: circuitoDestino,
+                        mesasEsc: esc,
+                        mesasTot: tot,
+                        inscriptos: 0,
+                        partPct,
+                        categoriasMap: parsed.categoriesMap
+                    });
+
+                    circuitosAfectados.add(circuitoDestino);
+                    deptosProcesados.push(`${deptoDetectado} → ${circuitoDestino}`);
+                }
+
+                ultimoResultado = parsed;
+                ultimoArchivo = file.name;
+            }
+
+            if (tipoDetectadoGlobal) {
+                actualizarTiposEleccionAdmin();
+                const selKind = document.getElementById('admin-election-kind');
+                if (Array.from(selKind.options).some(o => o.value === tipoDetectadoGlobal)) {
+                    selKind.value = tipoDetectadoGlobal;
+                }
+            }
+            actualizarOpcionesCategoriaAdmin();
+            actualizarDivisionTerritorialAdmin();
+
+            if (deptosProcesados.length > 0) {
+                renderCircuitosAcumulados();
+                if (circuitosAfectados.size === 1) {
+                    const unicoCirc = Array.from(circuitosAfectados)[0];
+                    document.getElementById('depto-circuito-destino').value = unicoCirc;
+                    document.getElementById('admin-circuit').value = unicoCirc;
+                    document.getElementById('admin-locality').value = "Provincial General";
+                }
+            }
+
+            if (ultimoResultado && Object.keys(ultimoResultado.categoriesMap).length > 0) {
+                if (ultimoResultado.mesasTotales) {
+                    document.getElementById('admin-mesas').value = ultimoResultado.mesasTotales;
+                }
+                if (ultimoResultado.participacionDetectada) {
+                    document.getElementById('admin-participacion').value = ultimoResultado.participacionDetectada;
+                }
+
+                const codigos = Object.keys(ultimoResultado.categoriesMap);
+                const selCat = document.getElementById('admin-election-type');
+                const catActualSel = normalizarCodigoCategoriaAdmin(selCat.value);
+                const catInicial = codigos.includes(catActualSel) ? catActualSel : codigos[0];
+
+                importacionEnMemoria = {
+                    fileName: files.length > 1 ? `${files.length} archivos (${ultimoArchivo})` : ultimoArchivo,
+                    categorias: ultimoResultado.categoriesMap
+                };
+
+                if (Array.from(selCat.options).some(o => o.value === catInicial)) {
+                    selCat.value = catInicial;
+                }
+
+                actualizarBannerVistaPrevia();
+                mostrarCategoriaDesdeMemoria(catInicial);
+
+                if (deptosProcesados.length > 0) {
+                    statusEl.innerText = `✓ Procesados ${deptosProcesados.length} depto(s): ${deptosProcesados.join(" | ")}. Revisá y guardá los Circuitos Generales arriba.`;
+                }
+            }
+
+            event.target.value = "";
+        }
+
+        async function descargarPDFAutomatico() {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF({ orientation: 'p', unit: 'mm', format: 'a4' });
+            const anio = parseInt(document.getElementById('admin-year').value);
+            const tipoEleccion = document.getElementById('admin-election-kind').value;
+
+            const { data, error } = await supabaseClient
+                .from('resultados_mesas')
+                .select('*')
+                .eq('anio', anio)
+                .eq('tipo_eleccion', tipoEleccion);
+
+            if (error || !data || data.length === 0) {
+                alert("No hay datos cargados para generar el PDF en esta selección.");
+                return;
+            }
+
+            doc.setFillColor(0, 99, 190);
+            doc.rect(0, 0, 210, 18, "F");
+            doc.setTextColor(255, 255, 255);
+            doc.setFontSize(14);
+            doc.text(`Reporte Oficial - ${tipoEleccion} ${anio}`, 14, 12);
+
+            const bodyRows = data.map(r => [
+                r.localidad || "",
+                r.circuito_id || "",
+                r.categoria || "",
+                r.nombre_lista || "",
+                (parseInt(r.votos) || 0).toLocaleString('es-AR')
+            ]);
+
+            doc.autoTable({
+                startY: 24,
+                head: [['Localidad', 'Circuito', 'Categoría', 'Agrupación / Lista', 'Votos']],
+                body: bodyRows
+            });
+
+            doc.save(`Reporte_${tipoEleccion}_${anio}.pdf`);
         }
 
         window.onload = function() {
             if (sessionStorage.getItem(SESSION_KEY) === "ok") {
                 desbloquearPanel();
+            } else {
+                document.getElementById('admin-password-input').focus();
             }
         };
     </script>
