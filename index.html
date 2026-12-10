@@ -85,41 +85,66 @@
             pointer-events: none;
         }
 
-        /* Transición suave al cambiar de categoría o territorio */
+        /* Nitidez tipográfica y renderizado HD sin capas GPU borrosas */
+        html, body {
+            text-rendering: optimizeLegibility;
+            -webkit-font-smoothing: subpixel-antialiased;
+        }
+        .tabular-nums {
+            font-variant-numeric: tabular-nums;
+        }
+        /* Scrollbar estilizada y nítida */
+        .crisp-scroll::-webkit-scrollbar {
+            width: 7px;
+            height: 7px;
+        }
+        .crisp-scroll::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 9999px;
+        }
+        .crisp-scroll::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        .crisp-scroll::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+        /* Transición suave sin transform permanente (evita blur en pantallas con escala DPI) */
         .category-transition-wrap {
-            transition: opacity 0.22s cubic-bezier(0.4, 0, 0.2, 1), transform 0.22s cubic-bezier(0.4, 0, 0.2, 1);
-            will-change: opacity, transform;
+            transition: opacity 0.18s ease-out;
         }
         .category-transition-out {
-            opacity: 0;
-            transform: translateY(6px);
+            opacity: 0.15;
         }
         @keyframes cardCascadeIn {
             0% {
                 opacity: 0;
-                transform: translateY(10px);
+                transform: translateY(6px);
+            }
+            99% {
+                opacity: 1;
+                transform: translateY(0);
             }
             100% {
                 opacity: 1;
-                transform: translateY(0);
+                transform: none;
             }
         }
         .party-card-enter {
             opacity: 0;
-            animation: cardCascadeIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+            animation: cardCascadeIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
         }
         @keyframes titleReveal {
             0% {
                 opacity: 0;
-                transform: translateX(-6px);
             }
             100% {
                 opacity: 1;
-                transform: translateX(0);
             }
         }
         .title-animate-in {
-            animation: titleReveal 0.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+            animation: titleReveal 0.24s ease-out forwards;
         }
     </style>
 </head>
@@ -390,7 +415,7 @@
                                 <span id="badge-total-listas" class="text-[11px] font-bold text-slate-500 bg-slate-100 px-2.5 py-0.5 rounded-full">0 listas</span>
                             </div>
 
-                            <div id="table-results-body" class="space-y-2.5 flex-1 max-h-[520px] overflow-y-auto pr-1">
+                            <div id="table-results-body" class="space-y-2.5 flex-1 max-h-[520px] overflow-y-auto pr-1.5 crisp-scroll">
                                 <p class="py-8 text-center text-xs text-slate-400">Sin datos para mostrar.</p>
                             </div>
                         </div>
@@ -1915,8 +1940,11 @@
                 ejecutarRender();
                 requestAnimationFrame(() => {
                     seccionResultados.classList.remove('category-transition-out');
+                    setTimeout(() => {
+                        seccionResultados.classList.remove('category-transition-wrap');
+                    }, 200);
                 });
-            }, 160);
+            }, 140);
         }
 
         function renderizarResultadosUnicos(rawRows) {
@@ -2078,22 +2106,22 @@
                 }
 
                 tbody.innerHTML += `
-                    <div class="party-card-enter p-3 rounded-lg border ${isFirst ? 'bg-slate-50 border-slate-300 shadow-xs' : 'bg-slate-50/60 border-slate-200/70'} hover:bg-slate-50 transition" style="animation-delay: ${delayMs}ms; ${isFirst ? `border-left: 4px solid ${color};` : ''}">
+                    <div class="party-card-enter p-3.5 rounded-lg border ${isFirst ? 'bg-white border-slate-300 shadow-sm' : 'bg-white border-slate-200'} hover:border-slate-300 hover:bg-slate-50/70 transition-colors" style="animation-delay: ${delayMs}ms; ${isFirst ? `border-left: 4px solid ${color};` : ''}">
                         <div class="flex items-center justify-between gap-3">
                             <div class="flex items-center gap-2.5 min-w-0">
-                                <span class="w-6 h-6 rounded-md text-[11px] font-black flex items-center justify-center flex-shrink-0 ${textContrastClass} shadow-xs" style="background-color: ${color};">
+                                <span class="w-6 h-6 rounded-md text-[11px] font-black flex items-center justify-center flex-shrink-0 tabular-nums ${textContrastClass}" style="background-color: ${color};">
                                     ${row.posicionOficial}°
                                 </span>
-                                <span class="text-xs sm:text-sm font-bold text-slate-800 leading-snug" title="${row.nombre}">
+                                <span class="text-xs sm:text-sm font-bold text-slate-900 leading-snug tracking-[-0.01em]" title="${row.nombre}">
                                     ${row.nombre}
                                 </span>
                             </div>
-                            <div class="text-right flex-shrink-0">
-                                <span class="text-sm font-black text-slate-900 block leading-none">${pct}%</span>
-                                <span class="text-[11px] font-semibold text-slate-500 mt-0.5 block">${row.votos.toLocaleString('es-AR')} votos</span>
+                            <div class="text-right flex-shrink-0 tabular-nums">
+                                <span class="text-sm sm:text-[15px] font-extrabold text-slate-950 block leading-tight">${pct}%</span>
+                                <span class="text-[11px] font-semibold text-slate-600 mt-0.5 block">${row.votos.toLocaleString('es-AR')} votos</span>
                             </div>
                         </div>
-                        <div class="w-full h-2 bg-slate-200/70 rounded-full overflow-hidden mt-2.5">
+                        <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden mt-2.5 border border-slate-200/60">
                             <div class="party-progress-fill h-full rounded-full transition-all duration-500" data-target-width="${anchoObjetivo}%" style="width: 0%; background-color: ${color};"></div>
                         </div>
                     </div>`;
@@ -2133,6 +2161,7 @@
                         }]
                     },
                     options: {
+                        devicePixelRatio: Math.max(window.devicePixelRatio || 1, 2),
                         responsive: true,
                         maintainAspectRatio: false,
                         animation: {
