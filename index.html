@@ -1336,6 +1336,9 @@
                     const primeraLoc = normalizarTexto(explicitosGeneral[0].localidad);
                     return explicitosGeneral.filter(d => normalizarTexto(d.localidad) === primeraLoc);
                 }
+
+                const sinDeptos = porCat.filter(d => obtenerTipoEntidadNormalizado(d) !== 'departamento');
+                if (sinDeptos.length > 0) return sinDeptos;
             }
 
             return porCat;

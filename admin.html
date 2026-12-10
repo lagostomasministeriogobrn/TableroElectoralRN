@@ -1391,8 +1391,10 @@
                     `📋 Circuito/Depto ajustado a "${document.getElementById('admin-circuit').value}" para la vista previa.`;
                 return;
             }
-            const locNorm = normalizarTexto(document.getElementById('admin-locality').value);
-            if (locNorm === "provincial general" || locNorm === "provincial") {
+            const locVal = document.getElementById('admin-locality').value;
+            const circVal = document.getElementById('admin-circuit').value;
+            if (esTotalGeneral(locVal, circVal) || circuitosProvinciales.some(c => normalizarTexto(c) === normalizarTexto(locVal))) {
+                document.getElementById('admin-locality').value = "Provincial General";
                 loadAdminData();
             }
         }
@@ -1416,9 +1418,141 @@
             return rawRegion.trim() || "Provincial";
         }
 
-        function esTotalGeneral(loc) {
+        function esTotalGeneral(loc, circ = "") {
             const n = normalizarTexto(loc);
-            return n === "provincial general" || n === "provincial" || n === "provincia";
+            const c = normalizarTexto(circ);
+            if (!n) return false;
+            if (n === "provincial general" || n === "provincial" || n === "provincia") return true;
+            if (c && c !== "provincial") {
+                return (
+                    n === c ||
+                    n === `total ${c}` ||
+                    n === `general ${c}` ||
+                    n === `circuito ${c}` ||
+                    n === `departamento ${c}` ||
+                    n === `dpto ${c}`
+                );
+            }
+            return false;
+        }
+
+        function coincideDivisionTerritorialAdmin(circBDNorm, seleccionNorm) {
+            if (!circBDNorm || !seleccionNorm) return false;
+            if (circBDNorm === seleccionNorm) return true;
+            const subAltoValle = ["alto valle centro", "alto valle este", "alto valle oeste"];
+            if (seleccionNorm === "alto valle" || subAltoValle.includes(seleccionNorm)) {
+                return circBDNorm === seleccionNorm;
+            }
+            return circBDNorm.includes(seleccionNorm) || seleccionNorm.includes(circBDNorm);
+        }
+
+        function filtrarFilasPorTipoEleccionAdmin(filas, tipoEleccion) {
+            const codigosNacionales = ["PRE", "SEN", "DIP", "PMN", "PMR"];
+            return (filas || []).filter(d => {
+                const catNorm = normalizarCodigoCategoriaAdmin(d.categoria);
+                const esCatNac = codigosNacionales.includes(catNorm);
+                const tipoNorm = normalizarTexto(d.tipo_eleccion);
+                const esRow2da = tipoNorm.includes("segunda vuelta") || tipoNorm.includes("balotaje");
+
+                if (esSegundaVuelta(tipoEleccion)) return esRow2da;
+                if (esRow2da) return false;
+                if (tipoEleccion === "PASO") return d.tipo_eleccion === "PASO";
+                if (tipoEleccion === "General") {
+                    if (d.tipo_eleccion === "PASO") return false;
+                    return d.tipo_eleccion === "General" || esCatNac;
+                }
+                if (tipoEleccion === TIPO_CONVENCIONALES_2026) {
+                    return catNorm === CODIGO_CAT_CONVENCIONALES_2026 || tipoNorm.includes("convencionales");
+                }
+                if (esCatNac) return false;
+                return !d.tipo_eleccion || d.tipo_eleccion === "Provincial";
+            });
+        }
+
+        function consolidarFilasParaEditorAdmin(rawRows) {
+            const localidadesDistintas = [...new Set(rawRows.map(r => normalizarTexto(r.localidad)))];
+            if (localidadesDistintas.length <= 1) {
+                const mapaUnicos = {};
+                rawRows.forEach(row => {
+                    const key = `${row.lista_id}_${normalizarTexto(row.nombre_lista)}`;
+                    mapaUnicos[key] = {
+                        lista_id: row.lista_id,
+                        nombre_lista: row.nombre_lista,
+                        votos: parseInt(row.votos) || 0
+                    };
+                });
+                return {
+                    mesas: rawRows[0].mesas_procesadas || "0 / 0",
+                    participacion: rawRows[0].porcentaje_participacion || "0.00%",
+                    blanco: parseInt(rawRows[0].votos_blanco) || 0,
+                    nulos: parseInt(rawRows[0].votos_nulos) || 0,
+                    localidadesIncluidas: 1,
+                    parties: Object.values(mapaUnicos).sort((a, b) => b.votos - a.votos)
+                };
+            }
+
+            const metaPorLocalidad = {};
+            const sumaListas = {};
+
+            rawRows.forEach(row => {
+                const locKey = normalizarTexto(row.localidad);
+                if (!metaPorLocalidad[locKey]) {
+                    metaPorLocalidad[locKey] = {
+                        mesas: row.mesas_procesadas || "0 / 0",
+                        part: parsearPorcentajeFloat(row.porcentaje_participacion),
+                        blanco: parseInt(row.votos_blanco) || 0,
+                        nulos: parseInt(row.votos_nulos) || 0,
+                        listasLoc: {}
+                    };
+                }
+                const listaKey = row.lista_id > 0
+                    ? `ID_${row.lista_id}`
+                    : `NOM_${normalizarTexto(row.nombre_lista)}`;
+                if (!metaPorLocalidad[locKey].listasLoc[listaKey]) {
+                    metaPorLocalidad[locKey].listasLoc[listaKey] = {
+                        lista_id: row.lista_id,
+                        nombre_lista: row.nombre_lista,
+                        votos: 0
+                    };
+                }
+                metaPorLocalidad[locKey].listasLoc[listaKey].votos += (parseInt(row.votos) || 0);
+            });
+
+            Object.values(metaPorLocalidad).forEach(m => {
+                Object.entries(m.listasLoc).forEach(([listaKey, info]) => {
+                    if (!sumaListas[listaKey]) {
+                        sumaListas[listaKey] = {
+                            lista_id: info.lista_id,
+                            nombre_lista: info.nombre_lista,
+                            votos: 0
+                        };
+                    }
+                    sumaListas[listaKey].votos += info.votos;
+                });
+            });
+
+            let mesasEsc = 0, mesasTot = 0, blanco = 0, nulos = 0, partSum = 0, partCount = 0;
+            Object.values(metaPorLocalidad).forEach(m => {
+                blanco += m.blanco;
+                nulos += m.nulos;
+                if (m.part > 0) {
+                    partSum += m.part;
+                    partCount++;
+                }
+                const { esc, tot } = parsearMesasPar(m.mesas);
+                mesasEsc += esc;
+                mesasTot += tot;
+            });
+
+            const partProm = partCount > 0 ? (partSum / partCount).toFixed(2).replace(".", ",") + "%" : "0.00%";
+            return {
+                mesas: `${mesasEsc} / ${mesasTot}`,
+                participacion: partProm,
+                blanco,
+                nulos,
+                localidadesIncluidas: localidadesDistintas.length,
+                parties: Object.values(sumaListas).sort((a, b) => b.votos - a.votos)
+            };
         }
 
         function mapearHeaderCategoria(textoColumna) {
@@ -1708,40 +1842,102 @@
             let localidad = document.getElementById('admin-locality').value.trim();
             const categoria = normalizarCodigoCategoriaAdmin(document.getElementById('admin-election-type').value);
             const circuitoSeleccionado = document.getElementById('admin-circuit').value;
+            const circNorm = normalizarTexto(circuitoSeleccionado);
 
             if (!localidad) return;
 
-            if (esTotalGeneral(localidad)) {
+            const vistaGeneral = esTotalGeneral(localidad, circuitoSeleccionado);
+            if (vistaGeneral) {
                 localidad = "Provincial General";
                 document.getElementById('admin-locality').value = localidad;
             }
 
-            let query = supabaseClient
+            let { data, error } = await supabaseClient
                 .from('resultados_mesas')
                 .select('*')
                 .eq('anio', anio)
-                .ilike('localidad', localidad)
                 .eq('categoria', categoria);
-
-            if (esTotalGeneral(localidad)) {
-                query = query.ilike('circuito_id', circuitoSeleccionado);
-            }
-
-            let { data, error } = await query;
 
             if (error) {
                 console.error("Error al cargar:", error.message);
                 return;
             }
 
-            if (data && data.length > 0) {
-                let filtrados = data.filter(r => {
-                    if (r.tipo_eleccion) return r.tipo_eleccion === tipoEleccion;
-                    return tipoEleccion !== "PASO";
-                });
+            const filtradosTipo = filtrarFilasPorTipoEleccionAdmin(data || [], tipoEleccion);
 
-                if (filtrados.length > 0) {
-                    let row = filtrados[0];
+            if (vistaGeneral) {
+                let filasCircuito = [];
+                if (circNorm === "provincial") {
+                    filasCircuito = filtradosTipo.filter(d => {
+                        const c = d.circuito_id ? normalizarTexto(d.circuito_id) : "";
+                        const l = d.localidad ? normalizarTexto(d.localidad) : "";
+                        return (c === "provincial" || c === "") && (l === "provincial general" || l === "provincial");
+                    });
+                } else {
+                    filasCircuito = filtradosTipo.filter(d => {
+                        const c = d.circuito_id ? normalizarTexto(d.circuito_id) : "";
+                        const l = d.localidad ? normalizarTexto(d.localidad) : "";
+                        return coincideDivisionTerritorialAdmin(c, circNorm) ||
+                            ((c === "provincial" || c === "") && esTotalGeneral(l, circuitoSeleccionado) && l.includes(circNorm));
+                    });
+                }
+
+                if (filasCircuito.length > 0) {
+                    const explicitos = filasCircuito.filter(d => {
+                        const l = d.localidad ? normalizarTexto(d.localidad) : "";
+                        return esTotalGeneral(l, circuitoSeleccionado);
+                    });
+
+                    let seleccionFinal = [];
+                    let esSumaCalculada = false;
+
+                    if (explicitos.length > 0) {
+                        const exactosPG = explicitos.filter(d => {
+                            const l = normalizarTexto(d.localidad);
+                            return l === "provincial general" || l === "provincial";
+                        });
+                        if (exactosPG.length > 0) {
+                            seleccionFinal = exactosPG;
+                        } else {
+                            const primeraLoc = normalizarTexto(explicitos[0].localidad);
+                            seleccionFinal = explicitos.filter(d => normalizarTexto(d.localidad) === primeraLoc);
+                        }
+                    } else if (circNorm !== "provincial") {
+                        const sinDeptos = filasCircuito.filter(d => normalizarTexto(d.tipo_entidad) !== "departamento");
+                        seleccionFinal = sinDeptos.length > 0 ? sinDeptos : filasCircuito;
+                        esSumaCalculada = true;
+                    }
+
+                    if (seleccionFinal.length > 0) {
+                        if (!esSumaCalculada) {
+                            const row = seleccionFinal[0];
+                            if (row.tipo_entidad) {
+                                document.getElementById('admin-entity-type').value = row.tipo_entidad;
+                            }
+                            document.getElementById('admin-mesas').value = row.mesas_procesadas || "0 / 0";
+                            document.getElementById('admin-participacion').value = row.porcentaje_participacion || "0.00%";
+                            document.getElementById('admin-subvalidos').value = `Blanco: ${row.votos_blanco || 0} | Nulos: ${row.votos_nulos || 0}`;
+                            renderPartiesRows(seleccionFinal);
+                            const etiquetaCirc = circNorm === "provincial" ? "Provincial General" : `Circuito ${circuitoSeleccionado}`;
+                            document.getElementById('admin-status').innerText = `✓ Cargados ${seleccionFinal.length} registros consolidados para "${etiquetaCirc}" (${tipoEleccion} · ${anio}).`;
+                            return;
+                        } else {
+                            const cons = consolidarFilasParaEditorAdmin(seleccionFinal);
+                            document.getElementById('admin-mesas').value = cons.mesas;
+                            document.getElementById('admin-participacion').value = cons.participacion;
+                            document.getElementById('admin-subvalidos').value = `Blanco: ${cons.blanco} | Nulos: ${cons.nulos}`;
+                            renderPartiesRows(cons.parties);
+                            document.getElementById('admin-status').innerText = `ℹ️ Suma calculada desde ${cons.localidadesIncluidas} localidades/dptos. de "${circuitoSeleccionado}" (aún sin total consolidado guardado). Hacé clic en "Guardar Categoría Actual ☁️" para guardarlo.`;
+                            return;
+                        }
+                    }
+                }
+            } else {
+                const locNorm = normalizarTexto(localidad);
+                const filtradosLoc = filtradosTipo.filter(d => normalizarTexto(d.localidad) === locNorm);
+
+                if (filtradosLoc.length > 0) {
+                    const row = filtradosLoc[0];
                     document.getElementById('admin-locality').value = row.localidad || localidad;
                     if (row.tipo_entidad) {
                         document.getElementById('admin-entity-type').value = row.tipo_entidad;
@@ -1755,8 +1951,8 @@
                             selCirc.value = row.circuito_id;
                         }
                     }
-                    renderPartiesRows(filtrados);
-                    document.getElementById('admin-status').innerText = `✓ Cargados ${filtrados.length} registros para "${row.localidad}" (${tipoEleccion} · ${anio}).`;
+                    renderPartiesRows(filtradosLoc);
+                    document.getElementById('admin-status').innerText = `✓ Cargados ${filtradosLoc.length} registros para "${row.localidad}" (${tipoEleccion} · ${anio}).`;
                     return;
                 }
             }
@@ -1765,7 +1961,10 @@
             document.getElementById('admin-participacion').value = "0.00%";
             document.getElementById('admin-subvalidos').value = "Blanco: 0 | Nulos: 0";
             renderPartiesRows([]);
-            document.getElementById('admin-status').innerText = `Sin datos cargados para "${localidad}" en ${tipoEleccion} ${anio}. Podés importar o cargar manualmente.`;
+            const etiquetaVacio = vistaGeneral && circNorm !== "provincial"
+                ? `${localidad} (${circuitoSeleccionado})`
+                : localidad;
+            document.getElementById('admin-status').innerText = `Sin datos cargados para "${etiquetaVacio}" en ${tipoEleccion} ${anio}. Podés importar o cargar manualmente.`;
         }
 
         function limpiarCachePublico(anio) {
