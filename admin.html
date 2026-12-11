@@ -1247,18 +1247,39 @@
             }
         }
 
+        function deduplicarFilasListasAdmin(rows) {
+            const mapa = {};
+            (rows || []).forEach(row => {
+                const nombre = String(row.nombre_lista || '').trim();
+                if (!nombre) return;
+                const listaId = parseInt(row.lista_id) || 0;
+                const key = listaId > 0
+                    ? `ID_${listaId}_${normalizarTexto(nombre)}`
+                    : `NOM_${normalizarTexto(nombre)}`;
+                if (!mapa[key]) {
+                    mapa[key] = {
+                        lista_id: listaId,
+                        nombre_lista: nombre,
+                        votos: parseInt(row.votos) || 0
+                    };
+                }
+            });
+            return Object.values(mapa).sort((a, b) => b.votos - a.votos);
+        }
+
         function leerFilasActualesDelDOM() {
-            const parties = [];
+            const rawParties = [];
             document.querySelectorAll('.party-row').forEach(row => {
                 const nombre = row.querySelector('.party-name').value.trim();
                 if (nombre) {
-                    parties.push({
+                    rawParties.push({
                         lista_id: parseInt(row.querySelector('.party-id').value) || 0,
                         nombre_lista: nombre,
                         votos: parseInt(row.querySelector('.party-votes').value) || 0
                     });
                 }
             });
+            const parties = deduplicarFilasListasAdmin(rawParties);
             const subValidosText = document.getElementById('admin-subvalidos').value;
             const blanco = parseInt((subValidosText.match(/Blanco:\s*(\d+)/i) || [])[1]) || 0;
             const nulos = parseInt((subValidosText.match(/Nulos:\s*(\d+)/i) || [])[1]) || 0;
@@ -1911,15 +1932,19 @@
                     if (seleccionFinal.length > 0) {
                         if (!esSumaCalculada) {
                             const row = seleccionFinal[0];
+                            const listasUnicas = deduplicarFilasListasAdmin(seleccionFinal);
                             if (row.tipo_entidad) {
                                 document.getElementById('admin-entity-type').value = row.tipo_entidad;
                             }
                             document.getElementById('admin-mesas').value = row.mesas_procesadas || "0 / 0";
                             document.getElementById('admin-participacion').value = row.porcentaje_participacion || "0.00%";
                             document.getElementById('admin-subvalidos').value = `Blanco: ${row.votos_blanco || 0} | Nulos: ${row.votos_nulos || 0}`;
-                            renderPartiesRows(seleccionFinal);
+                            renderPartiesRows(listasUnicas);
                             const etiquetaCirc = circNorm === "provincial" ? "Provincial General" : `Circuito ${circuitoSeleccionado}`;
-                            document.getElementById('admin-status').innerText = `✓ Cargados ${seleccionFinal.length} registros consolidados para "${etiquetaCirc}" (${tipoEleccion} · ${anio}).`;
+                            const avisoDup = seleccionFinal.length > listasUnicas.length
+                                ? ` (se depuraron ${seleccionFinal.length - listasUnicas.length} filas duplicadas; guardá para limpiar en la nube)`
+                                : "";
+                            document.getElementById('admin-status').innerText = `✓ Cargadas ${listasUnicas.length} listas consolidadas para "${etiquetaCirc}" (${tipoEleccion} · ${anio})${avisoDup}.`;
                             return;
                         } else {
                             const cons = consolidarFilasParaEditorAdmin(seleccionFinal);
@@ -1938,6 +1963,7 @@
 
                 if (filtradosLoc.length > 0) {
                     const row = filtradosLoc[0];
+                    const listasUnicasLoc = deduplicarFilasListasAdmin(filtradosLoc);
                     document.getElementById('admin-locality').value = row.localidad || localidad;
                     if (row.tipo_entidad) {
                         document.getElementById('admin-entity-type').value = row.tipo_entidad;
@@ -1951,8 +1977,8 @@
                             selCirc.value = row.circuito_id;
                         }
                     }
-                    renderPartiesRows(filtradosLoc);
-                    document.getElementById('admin-status').innerText = `✓ Cargados ${filtradosLoc.length} registros para "${row.localidad}" (${tipoEleccion} · ${anio}).`;
+                    renderPartiesRows(listasUnicasLoc);
+                    document.getElementById('admin-status').innerText = `✓ Cargadas ${listasUnicasLoc.length} listas para "${row.localidad}" (${tipoEleccion} · ${anio}).`;
                     return;
                 }
             }
@@ -1972,32 +1998,36 @@
             try {
                 sessionStorage.removeItem(`dae_rn_cache_anio_${a}`);
                 sessionStorage.removeItem('dae_rn_catalogo_partidos');
+                localStorage.setItem('dae_rn_last_update', JSON.stringify({ anio: a, ts: Date.now() }));
             } catch (_) {}
         }
 
         async function guardarBloqueCategoriaEnSupabase({ anio, tipoEleccion, localidad, tipoEntidad, circuito_id, categoria, mesas, participacion, blanco, nulos, parties }) {
             const catNormalizada = normalizarCodigoCategoriaAdmin(categoria);
+            const locLimpia = String(localidad || '').trim();
+            const circLimpio = String(circuito_id || '').trim();
+            const partiesUnicas = deduplicarFilasListasAdmin(parties);
 
             let delQuery = supabaseClient
                 .from('resultados_mesas')
                 .delete()
                 .eq('anio', anio)
-                .eq('localidad', localidad)
+                .ilike('localidad', locLimpia)
                 .eq('categoria', catNormalizada);
 
-            if (esTotalGeneral(localidad)) {
-                delQuery = delQuery.eq('circuito_id', circuito_id);
+            if (esTotalGeneral(locLimpia)) {
+                delQuery = delQuery.ilike('circuito_id', circLimpio);
             }
 
             const { error: delError } = await delQuery;
             if (delError) throw new Error(delError.message);
 
-            const filasParaInsertar = parties.map((p, idx) => ({
+            const filasParaInsertar = partiesUnicas.map((p, idx) => ({
                 anio,
                 tipo_eleccion: tipoEleccion,
-                localidad,
+                localidad: locLimpia,
                 tipo_entidad: tipoEntidad,
-                circuito_id,
+                circuito_id: circLimpio,
                 categoria: catNormalizada,
                 mesas_procesadas: mesas,
                 porcentaje_participacion: participacion,

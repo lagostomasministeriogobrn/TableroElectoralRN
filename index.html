@@ -3001,11 +3001,39 @@
             catalogoPartidosCargado = false;
         }
 
+        window.addEventListener('storage', (e) => {
+            if (e.key === 'dae_rn_last_update' && e.newValue) {
+                try {
+                    const info = JSON.parse(e.newValue);
+                    invalidarCacheElectoral(info.anio || null);
+                    const anioActual = parseInt(document.getElementById('filter-year').value, 10);
+                    if (!info.anio || parseInt(info.anio, 10) === anioActual) {
+                        actualizarFiltros(true);
+                    }
+                } catch (_) {
+                    invalidarCacheElectoral(null);
+                    actualizarFiltros(true);
+                }
+            }
+        });
+
+        let ultimaMarcaSyncLeida = localStorage.getItem('dae_rn_last_update') || "";
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') {
+                const marcaActual = localStorage.getItem('dae_rn_last_update') || "";
+                if (marcaActual !== ultimaMarcaSyncLeida) {
+                    ultimaMarcaSyncLeida = marcaActual;
+                    invalidarCacheElectoral(null);
+                    actualizarFiltros(true);
+                }
+            }
+        });
+
         window.onload = async function() {
             setTimeout(cerrarDiapositivaBienvenida, 2600);
 
             actualizarDivisionTerritorialPublico();
-            await actualizarFiltros(false);
+            await actualizarFiltros(true);
             await refrescarCatalogoConstructor(false);
 
             supabaseClient
