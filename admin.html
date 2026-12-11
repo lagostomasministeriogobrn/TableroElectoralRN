@@ -242,8 +242,8 @@
                         <label class="block text-xs font-semibold text-slate-600 mb-1">Tipo de Elección</label>
                         <select id="admin-election-kind" onchange="cambiarTipoEleccionAdmin()" class="w-full bg-slate-50 border border-slate-200 rounded px-2 py-2 text-xs font-semibold text-rnblue">
                             <option value="Provincial" selected>Provincial</option>
-                            <option value="General">General (Nacional)</option>
-                            <option value="General (Segunda Vuelta)">General (Segunda Vuelta)</option>
+                            <option value="General">Nacional (Distrito RN)</option>
+                            <option value="Nacional (Segunda Vuelta)">Nacional (Segunda Vuelta)</option>
                             <option value="PASO">PASO (Nacional)</option>
                         </select>
                     </div>
@@ -325,7 +325,7 @@
 
         const TIPO_CONVENCIONALES_2026 = "Convencionales Constituyentes (Bariloche)";
         const CODIGO_CAT_CONVENCIONALES_2026 = "CCB";
-        const TIPO_SEGUNDA_VUELTA = "General (Segunda Vuelta)";
+        const TIPO_SEGUNDA_VUELTA = "Nacional (Segunda Vuelta)";
 
         let importacionEnMemoria = null;
         let categoriaEnEdicion = null;
@@ -1097,19 +1097,22 @@
             const anio = parseInt(document.getElementById('admin-year').value);
             const tipoEleccion = document.getElementById('admin-election-kind').value;
 
-            const { data, error } = await supabaseClient
+            let queryDeptos = supabaseClient
                 .from('resultados_mesas')
                 .select('*')
                 .eq('anio', anio)
-                .eq('tipo_eleccion', tipoEleccion)
                 .eq('tipo_entidad', 'Departamento');
+            queryDeptos = esSegundaVuelta(tipoEleccion)
+                ? queryDeptos.in('tipo_eleccion', [TIPO_SEGUNDA_VUELTA, 'General (Segunda Vuelta)'])
+                : queryDeptos.eq('tipo_eleccion', tipoEleccion);
+            const { data, error } = await queryDeptos;
 
             if (error) {
                 alert("❌ Error al consultar departamentos en Supabase: " + error.message);
                 return;
             }
             if (!data || data.length === 0) {
-                alert(`No se encontraron departamentos guardados para ${tipoEleccion} ${anio}.`);
+                alert(`No se encontraron departamentos guardados para ${obtenerEtiquetaTipoAdmin(tipoEleccion)} ${anio}.`);
                 return;
             }
 
@@ -1151,13 +1154,19 @@
 
             renderCircuitosAcumulados();
             document.getElementById('admin-status').innerText =
-                `🔄 Circuitos reconstruidos desde los departamentos guardados en Supabase (${tipoEleccion} ${anio}).`;
+                `🔄 Circuitos reconstruidos desde los departamentos guardados en Supabase (${obtenerEtiquetaTipoAdmin(tipoEleccion)} ${anio}).`;
         }
 
         function limpiarAcumuladorDepartamentos() {
             acumuladorDepartamentos = {};
             renderCircuitosAcumulados();
             document.getElementById('admin-status').innerText = "Acumulador de departamentos vaciado.";
+        }
+
+        function obtenerEtiquetaTipoAdmin(tipo) {
+            if (tipo === "General") return "Nacional (Distrito RN)";
+            if (esSegundaVuelta(tipo)) return TIPO_SEGUNDA_VUELTA;
+            return tipo;
         }
 
         function esSegundaVuelta(tipo) {
@@ -1190,7 +1199,7 @@
 
             const opciones = [
                 { value: "Provincial", text: "Provincial" },
-                { value: "General", text: "General (Nacional)" },
+                { value: "General", text: "Nacional (Distrito RN)" },
                 { value: TIPO_SEGUNDA_VUELTA, text: TIPO_SEGUNDA_VUELTA },
                 { value: "PASO", text: "PASO (Nacional)" }
             ];
@@ -1511,7 +1520,7 @@
                 if (tipoEleccion === "PASO") return d.tipo_eleccion === "PASO";
                 if (tipoEleccion === "General") {
                     if (d.tipo_eleccion === "PASO") return false;
-                    return d.tipo_eleccion === "General" || esCatNac;
+                    return d.tipo_eleccion === "General" || d.tipo_eleccion === "Nacional (Distrito RN)" || esCatNac;
                 }
                 if (tipoEleccion === TIPO_CONVENCIONALES_2026) {
                     return catNorm === CODIGO_CAT_CONVENCIONALES_2026 || tipoNorm.includes("convencionales");
@@ -1982,7 +1991,7 @@
                             const avisoDup = seleccionFinal.length > listasUnicas.length
                                 ? ` (se depuraron ${seleccionFinal.length - listasUnicas.length} filas duplicadas; guardá para limpiar en la nube)`
                                 : "";
-                            document.getElementById('admin-status').innerText = `✓ Cargadas ${listasUnicas.length} listas consolidadas para "${etiquetaCirc}" (${tipoEleccion} · ${anio})${avisoDup}.`;
+                            document.getElementById('admin-status').innerText = `✓ Cargadas ${listasUnicas.length} listas consolidadas para "${etiquetaCirc}" (${obtenerEtiquetaTipoAdmin(tipoEleccion)} · ${anio})${avisoDup}.`;
                             return;
                         } else {
                             const cons = consolidarFilasParaEditorAdmin(seleccionFinal);
@@ -2016,7 +2025,7 @@
                         }
                     }
                     renderPartiesRows(listasUnicasLoc);
-                    document.getElementById('admin-status').innerText = `✓ Cargadas ${listasUnicasLoc.length} listas para "${row.localidad}" (${tipoEleccion} · ${anio}).`;
+                    document.getElementById('admin-status').innerText = `✓ Cargadas ${listasUnicasLoc.length} listas para "${row.localidad}" (${obtenerEtiquetaTipoAdmin(tipoEleccion)} · ${anio}).`;
                     return;
                 }
             }
@@ -2028,7 +2037,7 @@
             const etiquetaVacio = vistaGeneral && circNorm !== "provincial"
                 ? `${localidad} (${circuitoSeleccionado})`
                 : localidad;
-            document.getElementById('admin-status').innerText = `Sin datos cargados para "${etiquetaVacio}" en ${tipoEleccion} ${anio}. Podés importar o cargar manualmente.`;
+            document.getElementById('admin-status').innerText = `Sin datos cargados para "${etiquetaVacio}" en ${obtenerEtiquetaTipoAdmin(tipoEleccion)} ${anio}. Podés importar o cargar manualmente.`;
         }
 
         function limpiarCachePublico(anio) {
@@ -2115,7 +2124,7 @@
                     importacionEnMemoria.categorias[categoria].nulos = nulos;
                 }
 
-                document.getElementById('admin-status').innerText = `✓ ¡Guardado en la nube (${localidad} · ${categoria} · ${tipoEleccion} ${anio})!`;
+                document.getElementById('admin-status').innerText = `✓ ¡Guardado en la nube (${localidad} · ${categoria} · ${obtenerEtiquetaTipoAdmin(tipoEleccion)} ${anio})!`;
                 alert("¡Datos guardados correctamente en la nube!");
             } catch (err) {
                 alert("Error al guardar en la nube: " + err.message);
@@ -2166,7 +2175,7 @@
                 }
 
                 document.getElementById('admin-status').innerText =
-                    `✓ ¡Se guardaron ${bloques.length} categorías en la nube para "${localidad}" (${tipoEleccion} ${anio})!`;
+                    `✓ ¡Se guardaron ${bloques.length} categorías en la nube para "${localidad}" (${obtenerEtiquetaTipoAdmin(tipoEleccion)} ${anio})!`;
                 alert(`¡Listo! Se guardaron las ${bloques.length} categorías en Supabase para "${localidad}".`);
                 descartarImportacionEnMemoria(false);
             } catch (err) {
@@ -3022,11 +3031,15 @@
             const anio = parseInt(document.getElementById('admin-year').value);
             const tipoEleccion = document.getElementById('admin-election-kind').value;
 
-            const { data, error } = await supabaseClient
+            let queryPdf = supabaseClient
                 .from('resultados_mesas')
                 .select('*')
-                .eq('anio', anio)
-                .eq('tipo_eleccion', tipoEleccion);
+                .eq('anio', anio);
+            queryPdf = esSegundaVuelta(tipoEleccion)
+                ? queryPdf.in('tipo_eleccion', [TIPO_SEGUNDA_VUELTA, 'General (Segunda Vuelta)'])
+                : queryPdf.eq('tipo_eleccion', tipoEleccion);
+            const { data, error } = await queryPdf;
+            const etiquetaTipoPdf = obtenerEtiquetaTipoAdmin(tipoEleccion);
 
             if (error || !data || data.length === 0) {
                 alert("No hay datos cargados para generar el PDF en esta selección.");
@@ -3037,7 +3050,7 @@
             doc.rect(0, 0, 210, 18, "F");
             doc.setTextColor(255, 255, 255);
             doc.setFontSize(14);
-            doc.text(`Reporte Oficial - ${tipoEleccion} ${anio}`, 14, 12);
+            doc.text(`Reporte Oficial - ${etiquetaTipoPdf} ${anio}`, 14, 12);
 
             const bodyRows = data.map(r => [
                 r.localidad || "",
@@ -3053,7 +3066,7 @@
                 body: bodyRows
             });
 
-            doc.save(`Reporte_${tipoEleccion}_${anio}.pdf`);
+            doc.save(`Reporte_${etiquetaTipoPdf}_${anio}.pdf`);
         }
 
         window.onload = function() {
