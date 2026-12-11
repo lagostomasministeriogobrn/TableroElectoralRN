@@ -688,10 +688,28 @@
         }
 
         function parsearMesasPar(mesasStr) {
-            const parts = String(mesasStr || "0 / 0").split("/");
-            const esc = parseInt(String(parts[0] || "0").replace(/[^\d]/g, ""), 10) || 0;
-            const tot = parts.length > 1 ? (parseInt(String(parts[1] || "0").replace(/[^\d]/g, ""), 10) || esc) : esc;
-            return { esc, tot };
+            const raw = String(mesasStr || "").trim();
+            if (!raw) return { esc: 0, tot: 0, esPorcentaje: false, pct: 0 };
+            if (raw.includes("%")) {
+                const pct = parseFloat(raw.replace("%", "").replace(",", ".").trim()) || 0;
+                return { esc: 0, tot: 0, esPorcentaje: true, pct };
+            }
+            if (raw.includes("/")) {
+                const parts = raw.split("/");
+                const p0 = String(parts[0] || "0").trim().replace("%", "");
+                const p1 = String(parts[1] || "0").trim().replace("%", "");
+                if ((p0 === "100" || p0 === "100.0" || p0 === "100,0") && (p1 === "100" || p1 === "100.0" || p1 === "100,0")) {
+                    return { esc: 0, tot: 0, esPorcentaje: true, pct: 100 };
+                }
+                const esc = parseInt(p0.replace(/[^\d]/g, ""), 10) || 0;
+                const tot = parseInt(p1.replace(/[^\d]/g, ""), 10) || esc;
+                return { esc, tot, esPorcentaje: false, pct: tot > 0 ? (esc / tot) * 100 : 0 };
+            }
+            if (raw === "100" || raw === "100.0" || raw === "100,0") {
+                return { esc: 0, tot: 0, esPorcentaje: true, pct: 100 };
+            }
+            const soloNum = parseInt(raw.replace(/[^\d]/g, ""), 10) || 0;
+            return { esc: soloNum, tot: soloNum, esPorcentaje: false, pct: soloNum > 0 ? 100 : 0 };
         }
 
         function parsearPorcentajeFloat(partStr) {
@@ -699,7 +717,7 @@
             return isNaN(num) ? 0 : num;
         }
 
-        function guardarDepartamentoEnAcumulador({ depto, circuito, mesasEsc, mesasTot, inscriptos = 0, partPct = 0, categoriasMap }) {
+        function guardarDepartamentoEnAcumulador({ depto, circuito, mesasEsc, mesasTot, mesasPct = 0, inscriptos = 0, partPct = 0, categoriasMap }) {
             if (!acumuladorDepartamentos[circuito]) {
                 acumuladorDepartamentos[circuito] = {};
             }
@@ -708,6 +726,7 @@
                 circuito,
                 mesasEsc,
                 mesasTot,
+                mesasPct,
                 inscriptos,
                 partPct,
                 categorias: JSON.parse(JSON.stringify(categoriasMap))
@@ -721,7 +740,7 @@
 
             const mesasRaw = document.getElementById('admin-mesas').value.trim();
             const partRaw = document.getElementById('admin-participacion').value.trim();
-            const { esc, tot } = parsearMesasPar(mesasRaw);
+            const { esc, tot, pct: mesasPct } = parsearMesasPar(mesasRaw);
             const partPct = parsearPorcentajeFloat(partRaw);
 
             let categoriasMap = {};
@@ -744,6 +763,7 @@
                 circuito,
                 mesasEsc: esc,
                 mesasTot: tot,
+                mesasPct,
                 inscriptos: 0,
                 partPct,
                 categoriasMap
@@ -786,6 +806,8 @@
 
             let totalMesasEsc = 0;
             let totalMesasTot = 0;
+            let pctMesasSum = 0;
+            let pctMesasCount = 0;
             let totalInscriptos = 0;
             let sumaVotantesRef = 0;
             let sumaElectoresEstimados = 0;
@@ -795,6 +817,10 @@
             listaDeptos.forEach(d => {
                 totalMesasEsc += d.mesasEsc || 0;
                 totalMesasTot += d.mesasTot || 0;
+                if ((d.mesasTot || 0) === 0 && (d.mesasPct || 0) > 0) {
+                    pctMesasSum += d.mesasPct;
+                    pctMesasCount++;
+                }
                 totalInscriptos += d.inscriptos || 0;
 
                 const cats = Object.values(d.categorias || {});
@@ -856,10 +882,14 @@
                 };
             });
 
+            const mesasTextoFinal = totalMesasTot > 0
+                ? `${totalMesasEsc} / ${totalMesasTot}`
+                : (pctMesasCount > 0 ? `${Math.round(pctMesasSum / pctMesasCount)}%` : "0 / 0");
+
             return {
                 circuito,
                 deptos: listaDeptos.map(d => d.depto),
-                mesas: `${totalMesasEsc} / ${totalMesasTot}`,
+                mesas: mesasTextoFinal,
                 participacion: partCalculada,
                 categorias: categoriasListas
             };
@@ -1021,7 +1051,7 @@
                                     tipoEntidad: "Departamento",
                                     circuito_id: circ,
                                     categoria: b.code,
-                                    mesas: `${d.mesasEsc} / ${d.mesasTot}`,
+                                    mesas: d.mesasTot > 0 ? `${d.mesasEsc} / ${d.mesasTot}` : (d.mesasPct > 0 ? `${Math.round(d.mesasPct)}%` : "0 / 0"),
                                     participacion: d.partPct ? d.partPct.toFixed(2).replace(".", ",") + "%" : "0,00%",
                                     blanco: b.blanco,
                                     nulos: b.nulos,
@@ -1091,12 +1121,13 @@
 
                 if (!acumuladorDepartamentos[circuito]) acumuladorDepartamentos[circuito] = {};
                 if (!acumuladorDepartamentos[circuito][depto]) {
-                    const { esc, tot } = parsearMesasPar(row.mesas_procesadas);
+                    const { esc, tot, pct: mesasPct } = parsearMesasPar(row.mesas_procesadas);
                     acumuladorDepartamentos[circuito][depto] = {
                         depto,
                         circuito,
                         mesasEsc: esc,
                         mesasTot: tot,
+                        mesasPct,
                         inscriptos: 0,
                         partPct: parsearPorcentajeFloat(row.porcentaje_participacion),
                         categorias: {}
@@ -1552,7 +1583,7 @@
                 });
             });
 
-            let mesasEsc = 0, mesasTot = 0, blanco = 0, nulos = 0, partSum = 0, partCount = 0;
+            let mesasEsc = 0, mesasTot = 0, mesasPctSum = 0, mesasPctCount = 0, blanco = 0, nulos = 0, partSum = 0, partCount = 0;
             Object.values(metaPorLocalidad).forEach(m => {
                 blanco += m.blanco;
                 nulos += m.nulos;
@@ -1560,14 +1591,21 @@
                     partSum += m.part;
                     partCount++;
                 }
-                const { esc, tot } = parsearMesasPar(m.mesas);
-                mesasEsc += esc;
-                mesasTot += tot;
+                const { esc, tot, esPorcentaje, pct } = parsearMesasPar(m.mesas);
+                if (esPorcentaje) {
+                    if (pct > 0) { mesasPctSum += pct; mesasPctCount++; }
+                } else {
+                    mesasEsc += esc;
+                    mesasTot += tot;
+                }
             });
 
             const partProm = partCount > 0 ? (partSum / partCount).toFixed(2).replace(".", ",") + "%" : "0.00%";
+            const mesasConsTxt = mesasTot > 0
+                ? `${mesasEsc} / ${mesasTot}`
+                : (mesasPctCount > 0 ? `${Math.round(mesasPctSum / mesasPctCount)}%` : "0 / 0");
             return {
-                mesas: `${mesasEsc} / ${mesasTot}`,
+                mesas: mesasConsTxt,
                 participacion: partProm,
                 blanco,
                 nulos,
@@ -2430,7 +2468,7 @@
                     } else {
                         const mNum = parseFloat(mRaw.replace(",", "."));
                         if (!isNaN(mNum)) {
-                            mesasTotales = mNum >= 100 ? "100 / 100" : `${mNum.toFixed(1)}%`;
+                            mesasTotales = Number.isInteger(mNum) ? `${mNum}%` : `${mNum.toFixed(1).replace(".", ",")}%`;
                         }
                     }
                 }
@@ -2872,7 +2910,7 @@
                 if (deptoDetectado && codigosCats.length > 0) {
                     const tipoParaCircuito = tipoDetectado || document.getElementById('admin-election-kind').value;
                     const circuitoDestino = obtenerCircuitoDestinoDepto(deptoDetectado, tipoParaCircuito);
-                    const { esc, tot } = parsearMesasPar(parsed.mesasTotales || "0 / 0");
+                    const { esc, tot, pct: mesasPct } = parsearMesasPar(parsed.mesasTotales || "0 / 0");
                     const partPct = parsearPorcentajeFloat(parsed.participacionDetectada || "0%");
 
                     guardarDepartamentoEnAcumulador({
@@ -2880,6 +2918,7 @@
                         circuito: circuitoDestino,
                         mesasEsc: esc,
                         mesasTot: tot,
+                        mesasPct,
                         inscriptos: 0,
                         partPct,
                         categoriasMap: parsed.categoriesMap

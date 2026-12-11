@@ -1064,16 +1064,21 @@
         function formatearMesasLimpio(mesasRaw) {
             const s = String(mesasRaw || "0 / 0").trim();
             if (!s.includes("/")) {
+                const esPct = s.includes("%");
                 const limpio = s.replace("%", "").replace(",", ".").trim();
                 const n = parseFloat(limpio);
                 if (!isNaN(n)) {
-                    if (n === 100) return "100%";
+                    if (esPct || n === 100) {
+                        return Number.isInteger(n) ? `${n}%` : `${n.toFixed(1).replace(".", ",")}%`;
+                    }
                     return Math.round(n).toLocaleString('es-AR');
                 }
                 return s;
             }
             const partes = s.split("/");
-            if (partes.length === 2 && partes[0].trim() === "100" && partes[1].trim() === "100") {
+            const p0 = partes[0].trim().replace("%", "");
+            const p1 = partes[1].trim().replace("%", "");
+            if (partes.length === 2 && (p0 === "100" || p0 === "100.0" || p0 === "100,0") && (p1 === "100" || p1 === "100.0" || p1 === "100,0")) {
                 return "100%";
             }
             return s;
@@ -1081,13 +1086,15 @@
 
         function extraerCantidadMesasNumerico(mesasRaw) {
             const s = String(mesasRaw || "").trim();
-            if (!s) return 0;
+            if (!s || s.includes("%")) return 0;
             if (s.includes("/")) {
                 const partes = s.split("/");
-                const tot = parseInt(partes[1]) || parseInt(partes[0]) || 0;
-                return tot === 100 && partes[0].trim() === "100" ? 0 : tot;
+                const p0 = partes[0].trim();
+                const p1 = partes[1].trim();
+                const tot = parseInt(p1) || parseInt(p0) || 0;
+                return (tot === 100 && p0 === "100") ? 0 : tot;
             }
-            if (s.includes("%")) return 0;
+            if (s === "100" || s === "100.0" || s === "100,0") return 0;
             const n = parseInt(s.replace(/\D/g, ""), 10);
             return isNaN(n) ? 0 : n;
         }
@@ -1577,6 +1584,8 @@
 
             let mesasEscrutadasSum = 0;
             let mesasTotalesSum = 0;
+            let mesasPctSum = 0;
+            let mesasPctCount = 0;
             let escuelasTotal = 0;
             let blancoTotal = 0;
             let nulosTotal = 0;
@@ -1593,12 +1602,29 @@
                     partSum += m.part;
                     partCount++;
                 }
-                const partesMesas = String(m.mesas).split("/");
-                if (partesMesas.length === 2) {
-                    mesasEscrutadasSum += parseInt(partesMesas[0]) || 0;
-                    mesasTotalesSum += parseInt(partesMesas[1]) || 0;
+                const rawMesas = String(m.mesas || "").trim();
+                if (rawMesas.includes("%")) {
+                    const pctVal = parseFloat(rawMesas.replace("%", "").replace(",", ".")) || 0;
+                    if (pctVal > 0) {
+                        mesasPctSum += pctVal;
+                        mesasPctCount++;
+                    }
+                } else if (rawMesas.includes("/")) {
+                    const partesMesas = rawMesas.split("/");
+                    const p0 = partesMesas[0].trim();
+                    const p1 = partesMesas[1].trim();
+                    if ((p0 === "100" || p0 === "100.0" || p0 === "100,0") && (p1 === "100" || p1 === "100.0" || p1 === "100,0")) {
+                        mesasPctSum += 100;
+                        mesasPctCount++;
+                    } else {
+                        mesasEscrutadasSum += parseInt(p0) || 0;
+                        mesasTotalesSum += parseInt(p1) || 0;
+                    }
+                } else if (rawMesas === "100" || rawMesas === "100.0" || rawMesas === "100,0") {
+                    mesasPctSum += 100;
+                    mesasPctCount++;
                 } else {
-                    const n = parseInt(partesMesas[0]) || 0;
+                    const n = parseInt(rawMesas) || 0;
                     mesasEscrutadasSum += n;
                     mesasTotalesSum += n;
                 }
@@ -1619,8 +1645,12 @@
                 ? padronExplicitoSum
                 : (totEmit > 0 && partProm > 0 ? Math.round(totEmit / (partProm / 100)) : 0);
 
+            const mesasConsolidadoTxt = mesasTotalesSum > 0
+                ? formatearMesasLimpio(`${mesasEscrutadasSum} / ${mesasTotalesSum}`)
+                : (mesasPctCount > 0 ? formatearMesasLimpio(`${(mesasPctSum / mesasPctCount).toFixed(1)}%`) : "0 / 0");
+
             return {
-                mesas: formatearMesasLimpio(`${mesasEscrutadasSum} / ${mesasTotalesSum}`),
+                mesas: mesasConsolidadoTxt,
                 mesasNum: mesasTotalesSum,
                 escuelasNum: escuelasTotal,
                 participacion: partProm > 0 ? partProm.toFixed(2) + "%" : "0.00%",
