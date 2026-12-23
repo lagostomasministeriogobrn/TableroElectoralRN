@@ -687,9 +687,20 @@
                                 <input type="checkbox" value="participacion" checked class="rounded text-green-600">
                                 <span>% Participación Electoral</span>
                             </label>
+                        </div>
+                        <div class="bg-white border border-slate-200 rounded-lg p-2.5 space-y-1.5 text-[11px]">
+                            <span class="block text-[10px] uppercase tracking-wider font-extrabold text-rnblue px-1">Alcance del Reporte</span>
                             <label class="flex items-center gap-2 px-1.5 py-1 rounded hover:bg-slate-50 cursor-pointer font-semibold text-slate-700">
-                                <input type="checkbox" value="comisiones" checked class="rounded text-green-600">
-                                <span>Incluir Hoja Comisiones de Fomento</span>
+                                <input type="radio" name="rep-scope" value="ambos" checked class="text-rnblue">
+                                <span>Municipios + Comisiones de Fomento</span>
+                            </label>
+                            <label class="flex items-center gap-2 px-1.5 py-1 rounded hover:bg-slate-50 cursor-pointer font-semibold text-slate-700">
+                                <input type="radio" name="rep-scope" value="municipios" class="text-rnblue">
+                                <span>Solo Municipios (por Circuito)</span>
+                            </label>
+                            <label class="flex items-center gap-2 px-1.5 py-1 rounded hover:bg-slate-50 cursor-pointer font-semibold text-green-700">
+                                <input type="radio" name="rep-scope" value="comisiones" class="text-green-600">
+                                <span>Solo Comisiones de Fomento</span>
                             </label>
                         </div>
                     </div>
@@ -2383,6 +2394,17 @@
                         `;
                     });
                 });
+                htmlTerr += `<div class="text-[9px] uppercase font-extrabold text-slate-400 px-1 pt-1.5 border-t border-slate-200/70 mt-1">Comisiones de Fomento (31)</div>`;
+                COMISIONES_FOMENTO_OFICIAL.forEach(cf => {
+                    const val = `CF|${cf}`;
+                    const checked = prevTerr.has(val);
+                    htmlTerr += `
+                        <label class="flex items-center gap-1.5 px-1.5 py-0.5 rounded hover:bg-white cursor-pointer text-slate-700 font-medium">
+                            <input type="checkbox" value="${val}" ${checked ? "checked" : ""} onchange="actualizarContadoresConstructor()" class="rounded text-green-600">
+                            <span class="truncate">${cf}</span>
+                        </label>
+                    `;
+                });
                 terrList.innerHTML = htmlTerr;
             }
 
@@ -2602,8 +2624,16 @@
                 const fuerzasCols = Array.from(mapaFuerzas.values()).sort((a, b) => b.maxVotos - a.maxVotos);
                 const k = escenarios.length;
 
+                const alcanceReporte = document.querySelector('input[name="rep-scope"]:checked')?.value || 'ambos';
+                const incluirMunicipios = alcanceReporte === 'ambos' || alcanceReporte === 'municipios';
+                const incluirComisiones = alcanceReporte === 'ambos' || alcanceReporte === 'comisiones';
+
                 const circFiltroSet = new Set(territoriosRaw.filter(v => v.startsWith("CIRC|")).map(v => v.slice(5)));
                 const munFiltroSet = new Set(territoriosRaw.filter(v => v.startsWith("MUN|")).map(v => v.slice(4)));
+                const cfFiltroSet = new Set(territoriosRaw.filter(v => v.startsWith("CF|")).map(v => v.slice(3)));
+                const comisionesFiltradas = cfFiltroSet.size > 0
+                    ? COMISIONES_FOMENTO_OFICIAL.filter(cf => cfFiltroSet.has(cf))
+                    : COMISIONES_FOMENTO_OFICIAL;
 
                 const circuitosFiltrados = ESTRUCTURA_CIRCUITOS_OFICIAL.map(grp => {
                     if (territoriosRaw.length === 0) return grp;
@@ -2709,6 +2739,7 @@
                 const filasMunicipiosRender = [];
                 const todosMunicipiosMetricas = [];
 
+                if (incluirMunicipios) {
                 circuitosFiltrados.forEach(grp => {
                     const metricasCircuito = [];
                     grp.municipios.forEach((munName, idxMun) => {
@@ -2750,10 +2781,12 @@
                     });
                 }
 
+                }
+
                 const filasComisionesRender = [];
                 const todasComisionesMetricas = [];
-                if (metricasSet.has('comisiones')) {
-                    COMISIONES_FOMENTO_OFICIAL.forEach(cfName => {
+                if (incluirComisiones) {
+                    comisionesFiltradas.forEach(cfName => {
                         const porEsc = escenarios.map(esc => obtenerMetricasLocalidadEnEscenario(esc.filas, cfName));
                         const itemCf = { nombre: cfName, porEscenario: porEsc };
                         todasComisionesMetricas.push(itemCf);
@@ -2772,17 +2805,25 @@
                         valores: extraerValoresFila(totComisiones)
                     });
 
-                    const totProvinciaCompleto = sumarAcumuladoresLocalidades([...todosMunicipiosMetricas, ...todasComisionesMetricas], fuerzasCols, escenarios);
-                    filasComisionesRender.push({
-                        tipo: 'total_provincia',
-                        localidadLabel: "TOTAL GENERAL PROVINCIA (MUN. + COM. FOMENTO)",
-                        valores: extraerValoresFila(totProvinciaCompleto)
-                    });
-                    if (k >= 2) {
+                    if (incluirMunicipios) {
+                        const totProvinciaCompleto = sumarAcumuladoresLocalidades([...todosMunicipiosMetricas, ...todasComisionesMetricas], fuerzasCols, escenarios);
+                        filasComisionesRender.push({
+                            tipo: 'total_provincia',
+                            localidadLabel: "TOTAL GENERAL PROVINCIA (MUN. + COM. FOMENTO)",
+                            valores: extraerValoresFila(totProvinciaCompleto)
+                        });
+                        if (k >= 2) {
+                            filasComisionesRender.push({
+                                tipo: 'coef_var',
+                                localidadLabel: `COEF. VARIACIÓN % (${escenarios[0].subHeader} → ${escenarios[k - 1].subHeader})`,
+                                valores: extraerFilaCoeficienteVariacion(totProvinciaCompleto)
+                            });
+                        }
+                    } else if (k >= 2) {
                         filasComisionesRender.push({
                             tipo: 'coef_var',
                             localidadLabel: `COEF. VARIACIÓN % (${escenarios[0].subHeader} → ${escenarios[k - 1].subHeader})`,
-                            valores: extraerFilaCoeficienteVariacion(totProvinciaCompleto)
+                            valores: extraerFilaCoeficienteVariacion(totComisiones)
                         });
                     }
                 }
@@ -2855,16 +2896,22 @@
                         return ws;
                     };
 
-                    const wsMun = construirHojaOficial(false, filasMunicipiosRender);
-                    XLSX.utils.book_append_sheet(wb, wsMun, "TABLA_GENERICA_MUNICIPIOS");
+                    if (incluirMunicipios) {
+                        const wsMun = construirHojaOficial(false, filasMunicipiosRender);
+                        XLSX.utils.book_append_sheet(wb, wsMun, "TABLA_GENERICA_MUNICIPIOS");
+                    }
 
-                    if (metricasSet.has('comisiones') && filasComisionesRender.length > 0) {
+                    if (incluirComisiones && filasComisionesRender.length > 0) {
                         const wsCf = construirHojaOficial(true, filasComisionesRender);
                         XLSX.utils.book_append_sheet(wb, wsCf, "COMISIONES_DE_FOMENTO");
                     }
 
-                    XLSX.writeFile(wb, `Tabla_Generica_Oficial_RN_${aniosSel.join("-")}.xlsx`);
-                    statusEl.innerText = `✓ ¡Planilla Genérica Oficial descargada!`;
+                    const prefijoArchivo = alcanceReporte === 'comisiones'
+                        ? 'Comisiones_de_Fomento_RN'
+                        : (alcanceReporte === 'municipios' ? 'Municipios_RN' : 'Tabla_Generica_Oficial_RN');
+
+                    XLSX.writeFile(wb, `${prefijoArchivo}_${aniosSel.join("-")}.xlsx`);
+                    statusEl.innerText = `✓ ¡Planilla descargada (${alcanceReporte})!`;
                     return;
                 }
 
@@ -2882,9 +2929,12 @@
                 doc.setFontSize(9);
                 doc.text("DIRECCIÓN DE ASUNTOS ELECTORALES · PROVINCIA DE RÍO NEGRO", 10, 8);
 
+                const tituloPdf = alcanceReporte === 'comisiones'
+                    ? `COMISIONES DE FOMENTO — ${catsLabel.toUpperCase()}`
+                    : `TABLA GENÉRICA OFICIAL — ${catsLabel.toUpperCase()}`;
                 doc.setTextColor(15, 23, 42);
                 doc.setFontSize(11);
-                doc.text(`TABLA GENÉRICA OFICIAL — ${catsLabel.toUpperCase()}`, 10, 20);
+                doc.text(tituloPdf, 10, 20);
 
                 const construirCabeceraPdf = (primerColLabel, esDosCols) => {
                     const h1 = esDosCols
@@ -2921,6 +2971,7 @@
                     return [h1, h2];
                 };
 
+                if (incluirMunicipios) {
                 const bodyMunPDF = filasMunicipiosRender.map(f => {
                     const valsFmt = f.valores.map(v => typeof v === 'number' ? v.toLocaleString('es-AR') : v);
                     return [f.circuitoLabel, f.localidadLabel, ...valsFmt];
@@ -2958,12 +3009,18 @@
                     }
                 });
 
-                if (metricasSet.has('comisiones') && filasComisionesRender.length > 0) {
-                    doc.addPage();
-                    doc.setFont("helvetica", "bold");
-                    doc.setFontSize(10.5);
-                    doc.setTextColor(15, 23, 42);
-                    doc.text(`COMISIONES DE FOMENTO — ${catsLabel.toUpperCase()}`, 10, 14);
+                }
+
+                if (incluirComisiones && filasComisionesRender.length > 0) {
+                    let startYCf = 24;
+                    if (incluirMunicipios) {
+                        doc.addPage();
+                        startYCf = 18;
+                        doc.setFont("helvetica", "bold");
+                        doc.setFontSize(10.5);
+                        doc.setTextColor(15, 23, 42);
+                        doc.text(`COMISIONES DE FOMENTO — ${catsLabel.toUpperCase()}`, 10, 14);
+                    }
 
                     const bodyCfPDF = filasComisionesRender.map(f => {
                         const valsFmt = f.valores.map(v => typeof v === 'number' ? v.toLocaleString('es-AR') : v);
@@ -2971,7 +3028,7 @@
                     });
 
                     doc.autoTable({
-                        startY: 18,
+                        startY: startYCf,
                         head: construirCabeceraPdf('COMISIÓN DE FOMENTO', false),
                         body: bodyCfPDF,
                         theme: 'grid',
@@ -3000,7 +3057,10 @@
                     });
                 }
 
-                doc.save(`Tabla_Generica_Oficial_RN_${aniosSel.join("-")}.pdf`);
+                const prefijoArchivoPdf = alcanceReporte === 'comisiones'
+                    ? 'Comisiones_de_Fomento_RN'
+                    : (alcanceReporte === 'municipios' ? 'Municipios_RN' : 'Tabla_Generica_Oficial_RN');
+                doc.save(`${prefijoArchivoPdf}_${aniosSel.join("-")}.pdf`);
                 statusEl.innerText = `✓ ¡PDF Tabla Genérica Oficial descargado!`;
             } catch (err) {
                 alert("Error al generar reporte oficial: " + err.message);
