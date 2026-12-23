@@ -767,6 +767,8 @@
             "INT": "Intendente Municipal",
             "CON": "Concejal Municipal",
             "TDC": "Miembro del Tribunal de Cuentas",
+            "MTC": "Miembro del Tribunal de Cuentas",
+            "END": "Representantes del ENDECOM",
             "COF": "Comisión de Fomento",
             "VCF": "Vocal de Comisión de Fomento",
             "PRE": "Presidente / Vice (Distrito Río Negro)",
@@ -910,7 +912,7 @@
             "VILLA MASCARDI"
         ];
 
-        const ordenCategorias = ["GOB", "LEGP", "LEGC", "INT", "CON", "TDC", "COF", "VCF", CODIGO_CAT_CONVENCIONALES_2026, "PRE", "SEN", "DIP", "PMN", "PMR"];
+        const ordenCategorias = ["GOB", "LEGP", "LEGC", "INT", "CON", "TDC", "END", "COF", "VCF", CODIGO_CAT_CONVENCIONALES_2026, "PRE", "SEN", "DIP", "PMN", "PMR"];
         const codigosNacionales = ["PRE", "SEN", "DIP", "PMN", "PMR"];
 
         function esSegundaVuelta(tipo) {
@@ -931,6 +933,9 @@
             if (!c) return "";
             if (["CCB", "CONV", "CC", "CONVENCIONALES", "CONVENCIONALES_CONSTITUYENTES"].includes(c)) {
                 return CODIGO_CAT_CONVENCIONALES_2026;
+            }
+            if (c === "MTC") {
+                return "TDC";
             }
             return c;
         }
@@ -1876,7 +1881,7 @@
             const categoriaAnterior = normalizarCodigoCategoria(selectCat.value);
             const localidadSeleccionada = document.getElementById('filter-locality').value || "Provincial General";
             const esVistaGeneral = normalizarTexto(localidadSeleccionada) === "provincial general";
-            const categoriasSoloLocales = ["INT", "CON", "TDC", "COF", "VCF"];
+            const categoriasSoloLocales = ["INT", "CON", "TDC", "END", "COF", "VCF"];
 
             const filasTerritorio = filtrarPorTerritorioSeleccionado();
             let unicasCat = [...new Set(filasTerritorio.map(d => normalizarCodigoCategoria(d.categoria)))]
