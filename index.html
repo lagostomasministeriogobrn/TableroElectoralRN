@@ -1065,10 +1065,23 @@
             const b = normalizarTexto(locOficial).replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
             if (!a || !b) return false;
             if (a === b) return true;
+
+            const aSinEsp = a.replace(/\s+/g, "");
+            const bSinEsp = b.replace(/\s+/g, "");
+            if (aSinEsp === bSinEsp) return true;
+
             if (b === "el cain pilquiniyeu" && (a.includes("el cain") || a.includes("pilquiniyeu"))) return true;
             if (b === "mamuel choique ojo de agua" && (a.includes("mamuel choique") || a.includes("ojo de agua"))) return true;
             if (b === "rincon treneta yaminue" && (a.includes("treneta") || a.includes("yaminue"))) return true;
             if (b === "pil del limay" && (a.includes("pilquiniyeu del limay") || a.includes("pil del limay"))) return true;
+
+            if (b === "aguada guzman" && a.includes("aguada") && a.includes("guzman")) return true;
+            if (b === "colan conue" && a.includes("colan") && (a.includes("conhue") || a.includes("conue"))) return true;
+            if (b === "comico" && a.includes("comico")) return true;
+            if (b === "el manso" && a.includes("manso")) return true;
+            if (b === "naupa huen" && aSinEsp.includes("naupahuen")) return true;
+            if (b === "penas blancas" && a.includes("penas") && a.includes("blanca")) return true;
+
             return false;
         }
 
