@@ -1065,15 +1065,43 @@
             return circBDNorm.includes(seleccionNorm) || seleccionNorm.includes(circBDNorm);
         }
 
+        function expandirAbreviaturasLocalidad(texto) {
+            let s = normalizarTexto(texto)
+                .replace(/[^a-z0-9\s]/g, " ")
+                .replace(/\s+/g, " ")
+                .trim();
+            if (!s) return "";
+            s = s.replace(/\bgral\b/g, "general");
+            s = s.replace(/\bgeneral e\b/g, "general enrique");
+            s = s.replace(/\bfdez\b/g, "fernandez");
+            s = s.replace(/\bing\b/g, "ingeniero");
+            s = s.replace(/\bctralte\b/g, "contralmirante");
+            s = s.replace(/\bcte\b/g, "contralmirante");
+            s = s.replace(/\bcnel\b/g, "coronel");
+            s = s.replace(/\bcnl\b/g, "coronel");
+            s = s.replace(/\bmrio\b/g, "ministro");
+            s = s.replace(/\bmtro\b/g, "ministro");
+            s = s.replace(/\bs c de bariloche\b/g, "san carlos de bariloche");
+            s = s.replace(/\bs c bariloche\b/g, "san carlos de bariloche");
+            s = s.replace(/\bsao\b/g, "san antonio oeste");
+            s = s.replace(/\s+/g, " ").trim();
+            return s;
+        }
+
         function coincideLocalidadOficial(locBD, locOficial) {
-            const a = normalizarTexto(locBD).replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
-            const b = normalizarTexto(locOficial).replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
+            const a = expandirAbreviaturasLocalidad(locBD);
+            const b = expandirAbreviaturasLocalidad(locOficial);
             if (!a || !b) return false;
             if (a === b) return true;
 
             const aSinEsp = a.replace(/\s+/g, "");
             const bSinEsp = b.replace(/\s+/g, "");
             if (aSinEsp === bSinEsp) return true;
+
+            if (b === "general enrique godoy" && a.includes("godoy")) return true;
+            if (b === "general fernandez oro" && a.includes("fernandez oro")) return true;
+            if (b === "general conesa" && a.includes("conesa")) return true;
+            if (b === "general roca" && a.includes("roca")) return true;
 
             if (b === "el cain pilquiniyeu" && (a.includes("el cain") || a.includes("pilquiniyeu"))) return true;
             if (b === "mamuel choique ojo de agua" && (a.includes("mamuel choique") || a.includes("ojo de agua"))) return true;
