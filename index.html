@@ -2962,38 +2962,58 @@
                 }
 
                 const totalCols = 2 + bloquesColumnas.length * k;
-                const formatoHoja = totalCols > 14 ? 'a3' : 'a4';
+                const formatoHoja = totalCols > 11 ? 'a3' : 'a4';
                 const doc = new jsPDFConstructor({ orientation: 'l', unit: 'mm', format: formatoHoja });
                 const anchoPag = doc.internal.pageSize.getWidth();
+                const marginX = 10;
+                const anchoUtil = anchoPag - marginX * 2;
+                const maxDataColsPorHoja = formatoHoja === 'a3' ? 14 : 9;
+                const maxBloquesPorHoja = Math.max(1, Math.floor(maxDataColsPorHoja / k));
 
-                doc.setFillColor(0, 99, 190);
-                doc.rect(0, 0, anchoPag, 12, "F");
-                doc.setFillColor(15, 23, 42);
-                doc.rect(0, 12, anchoPag, 2, "F");
-                doc.setTextColor(255, 255, 255);
-                doc.setFont("helvetica", "bold");
-                doc.setFontSize(9);
-                doc.text("DIRECCIÓN DE ASUNTOS ELECTORALES · PROVINCIA DE RÍO NEGRO", 10, 8);
+                const chunksBloques = [];
+                for (let i = 0; i < bloquesColumnas.length; i += maxBloquesPorHoja) {
+                    chunksBloques.push({
+                        startIdx: i,
+                        bloques: bloquesColumnas.slice(i, i + maxBloquesPorHoja)
+                    });
+                }
+                if (chunksBloques.length === 0) {
+                    chunksBloques.push({ startIdx: 0, bloques: [] });
+                }
 
-                const tituloPdf = alcanceReporte === 'comisiones'
-                    ? `COMISIONES DE FOMENTO — ${catsLabel.toUpperCase()}`
-                    : `TABLA GENÉRICA OFICIAL — ${catsLabel.toUpperCase()}`;
-                doc.setTextColor(15, 23, 42);
-                doc.setFontSize(11);
-                doc.text(tituloPdf, 10, 20);
+                const dibujarEncabezadoPaginaPdf = (tituloSeccion, subtituloParte = "") => {
+                    doc.setFillColor(0, 99, 190);
+                    doc.rect(0, 0, anchoPag, 12, "F");
+                    doc.setFillColor(15, 23, 42);
+                    doc.rect(0, 12, anchoPag, 2, "F");
+                    doc.setTextColor(255, 255, 255);
+                    doc.setFont("helvetica", "bold");
+                    doc.setFontSize(9);
+                    doc.text("DIRECCIÓN DE ASUNTOS ELECTORALES · PROVINCIA DE RÍO NEGRO", marginX, 8);
 
-                const construirCabeceraPdf = (primerColLabel, esDosCols) => {
+                    doc.setTextColor(15, 23, 42);
+                    doc.setFontSize(10.5);
+                    doc.text(tituloSeccion, marginX, 20);
+                    if (subtituloParte) {
+                        doc.setFont("helvetica", "normal");
+                        doc.setFontSize(8);
+                        doc.setTextColor(71, 85, 105);
+                        doc.text(subtituloParte, anchoPag - marginX, 20, { align: 'right' });
+                    }
+                };
+
+                const construirCabeceraChunkPdf = (primerColLabel, esDosCols, bloquesChunk, colWidths) => {
                     const h1 = esDosCols
                         ? [
-                            { content: 'CIRCUITOS', rowSpan: 2, styles: { halign: 'center', valign: 'middle', fillColor: [30, 41, 59], textColor: [255, 255, 255] } },
-                            { content: 'MUNICIPIOS', rowSpan: 2, styles: { halign: 'center', valign: 'middle', fillColor: [30, 41, 59], textColor: [255, 255, 255] } }
+                            { content: 'CIRCUITOS', rowSpan: 2, styles: { halign: 'center', valign: 'middle', fillColor: [30, 41, 59], textColor: [255, 255, 255], fontSize: 6.5, cellWidth: colWidths.col0 } },
+                            { content: 'MUNICIPIOS', rowSpan: 2, styles: { halign: 'center', valign: 'middle', fillColor: [30, 41, 59], textColor: [255, 255, 255], fontSize: 6.5, cellWidth: colWidths.col1 } }
                         ]
                         : [
-                            { content: primerColLabel, rowSpan: 2, styles: { halign: 'center', valign: 'middle', fillColor: [30, 41, 59], textColor: [255, 255, 255] } }
+                            { content: primerColLabel, rowSpan: 2, styles: { halign: 'center', valign: 'middle', fillColor: [30, 41, 59], textColor: [255, 255, 255], fontSize: 6.5, cellWidth: colWidths.col0 } }
                         ];
                     const h2 = [];
 
-                    bloquesColumnas.forEach(b => {
+                    bloquesChunk.forEach(b => {
                         const rgbPartido = b.isPartido ? hexARgb(b.colorHex, [0, 99, 190]) : [226, 232, 240];
                         const fgPartido = b.isPartido ? textoContrasteRgb(rgbPartido) : [15, 23, 42];
                         const rgbSub = b.isPartido
@@ -3004,12 +3024,27 @@
                         h1.push({
                             content: b.titulo,
                             colSpan: k,
-                            styles: { halign: 'center', valign: 'middle', fillColor: rgbPartido, textColor: fgPartido, fontSize: 6.2 }
+                            styles: {
+                                halign: 'center',
+                                valign: 'middle',
+                                fillColor: rgbPartido,
+                                textColor: fgPartido,
+                                fontSize: 6.3,
+                                cellPadding: 1.5,
+                                overflow: 'linebreak'
+                            }
                         });
                         escenarios.forEach(esc => {
                             h2.push({
                                 content: esc.subHeader,
-                                styles: { halign: 'center', valign: 'middle', fillColor: rgbSub, textColor: fgSub, fontSize: 5.8 }
+                                styles: {
+                                    halign: 'center',
+                                    valign: 'middle',
+                                    fillColor: rgbSub,
+                                    textColor: fgSub,
+                                    fontSize: 5.8,
+                                    cellPadding: 1.2
+                                }
                             });
                         });
                     });
@@ -3017,89 +3052,148 @@
                     return [h1, h2];
                 };
 
-                if (incluirMunicipios) {
-                const bodyMunPDF = filasMunicipiosRender.map(f => {
-                    const valsFmt = f.valores.map(v => typeof v === 'number' ? v.toLocaleString('es-AR') : v);
-                    return [f.circuitoLabel, f.localidadLabel, ...valsFmt];
-                });
+                const calcularColumnStylesChunk = (esDosCols, cantDataCols) => {
+                    const col0 = esDosCols ? 24 : 44;
+                    const col1 = esDosCols ? 36 : 0;
+                    const anchoRestante = Math.max(20, anchoUtil - col0 - col1);
+                    const dataW = cantDataCols > 0 ? Math.min(48, anchoRestante / cantDataCols) : 20;
 
-                doc.autoTable({
-                    startY: 24,
-                    head: construirCabeceraPdf('CIRCUITOS', true),
-                    body: bodyMunPDF,
-                    theme: 'grid',
-                    margin: { left: 10, right: 10 },
-                    styles: { fontSize: 6.1, cellPadding: 1.2, halign: 'center', valign: 'middle', lineColor: [148, 163, 184], lineWidth: 0.15 },
-                    columnStyles: {
-                        0: { fontStyle: 'bold', halign: 'left', fillColor: [248, 250, 252] },
-                        1: { halign: 'left' }
-                    },
-                    didParseCell: function(data) {
-                        if (data.section === 'body') {
-                            const rowMeta = filasMunicipiosRender[data.row.index];
-                            if (!rowMeta) return;
-                            if (rowMeta.tipo === 'subtotal') {
-                                data.cell.styles.fillColor = [226, 232, 240];
-                                data.cell.styles.fontStyle = 'bold';
-                                data.cell.styles.textColor = [15, 23, 42];
-                            } else if (rowMeta.tipo === 'total_general') {
-                                data.cell.styles.fillColor = [203, 213, 225];
-                                data.cell.styles.fontStyle = 'bold';
-                                data.cell.styles.textColor = [15, 23, 42];
-                            } else if (rowMeta.tipo === 'coef_var') {
-                                data.cell.styles.fillColor = [219, 234, 254];
-                                data.cell.styles.fontStyle = 'bold';
-                                data.cell.styles.textColor = [30, 58, 138];
-                            }
+                    const stylesObj = esDosCols
+                        ? {
+                            0: { fontStyle: 'bold', halign: 'left', fillColor: [248, 250, 252], cellWidth: col0 },
+                            1: { halign: 'left', cellWidth: col1 }
                         }
+                        : {
+                            0: { halign: 'left', fontStyle: 'bold', cellWidth: col0 }
+                        };
+                    const offset = esDosCols ? 2 : 1;
+                    for (let c = 0; c < cantDataCols; c++) {
+                        stylesObj[offset + c] = { halign: 'center', cellWidth: dataW };
                     }
-                });
+                    return { col0, col1, stylesObj };
+                };
 
+                const tituloBaseMun = `TABLA GENÉRICA OFICIAL — ${catsLabel.toUpperCase()}`;
+                const tituloBaseCf = `COMISIONES DE FOMENTO — ${catsLabel.toUpperCase()}`;
+                let primeraPaginaUsada = false;
+
+                if (incluirMunicipios) {
+                    chunksBloques.forEach((chunk, chunkIdx) => {
+                        if (primeraPaginaUsada) doc.addPage();
+                        primeraPaginaUsada = true;
+
+                        const subParte = chunksBloques.length > 1
+                            ? `Parte ${chunkIdx + 1} de ${chunksBloques.length} (Columnas ${chunk.startIdx * k + 1}–${Math.min(bloquesColumnas.length * k, (chunk.startIdx + chunk.bloques.length) * k)})`
+                            : "";
+                        dibujarEncabezadoPaginaPdf(tituloBaseMun, subParte);
+
+                        const startColVal = chunk.startIdx * k;
+                        const endColVal = startColVal + chunk.bloques.length * k;
+                        const cantDataCols = endColVal - startColVal;
+                        const { col0, col1, stylesObj } = calcularColumnStylesChunk(true, cantDataCols);
+
+                        const bodyMunPDF = filasMunicipiosRender.map(f => {
+                            const sliceVals = f.valores.slice(startColVal, endColVal);
+                            const valsFmt = sliceVals.map(v => typeof v === 'number' ? v.toLocaleString('es-AR') : v);
+                            return [f.circuitoLabel, f.localidadLabel, ...valsFmt];
+                        });
+
+                        doc.autoTable({
+                            startY: 24,
+                            head: construirCabeceraChunkPdf('CIRCUITOS', true, chunk.bloques, { col0, col1 }),
+                            body: bodyMunPDF,
+                            theme: 'grid',
+                            tableWidth: 'wrap',
+                            margin: { left: marginX, right: marginX, top: 24, bottom: 12 },
+                            styles: {
+                                fontSize: 6.4,
+                                cellPadding: 1.4,
+                                halign: 'center',
+                                valign: 'middle',
+                                lineColor: [148, 163, 184],
+                                lineWidth: 0.15,
+                                overflow: 'linebreak'
+                            },
+                            columnStyles: stylesObj,
+                            didParseCell: function(data) {
+                                if (data.section === 'body') {
+                                    const rowMeta = filasMunicipiosRender[data.row.index];
+                                    if (!rowMeta) return;
+                                    if (rowMeta.tipo === 'subtotal') {
+                                        data.cell.styles.fillColor = [226, 232, 240];
+                                        data.cell.styles.fontStyle = 'bold';
+                                        data.cell.styles.textColor = [15, 23, 42];
+                                    } else if (rowMeta.tipo === 'total_general') {
+                                        data.cell.styles.fillColor = [203, 213, 225];
+                                        data.cell.styles.fontStyle = 'bold';
+                                        data.cell.styles.textColor = [15, 23, 42];
+                                    } else if (rowMeta.tipo === 'coef_var') {
+                                        data.cell.styles.fillColor = [219, 234, 254];
+                                        data.cell.styles.fontStyle = 'bold';
+                                        data.cell.styles.textColor = [30, 58, 138];
+                                    }
+                                }
+                            }
+                        });
+                    });
                 }
 
                 if (incluirComisiones && filasComisionesRender.length > 0) {
-                    let startYCf = 24;
-                    if (incluirMunicipios) {
-                        doc.addPage();
-                        startYCf = 18;
-                        doc.setFont("helvetica", "bold");
-                        doc.setFontSize(10.5);
-                        doc.setTextColor(15, 23, 42);
-                        doc.text(`COMISIONES DE FOMENTO — ${catsLabel.toUpperCase()}`, 10, 14);
-                    }
+                    chunksBloques.forEach((chunk, chunkIdx) => {
+                        if (primeraPaginaUsada) doc.addPage();
+                        primeraPaginaUsada = true;
 
-                    const bodyCfPDF = filasComisionesRender.map(f => {
-                        const valsFmt = f.valores.map(v => typeof v === 'number' ? v.toLocaleString('es-AR') : v);
-                        return [f.localidadLabel, ...valsFmt];
-                    });
+                        const subParte = chunksBloques.length > 1
+                            ? `Parte ${chunkIdx + 1} de ${chunksBloques.length} (Columnas ${chunk.startIdx * k + 1}–${Math.min(bloquesColumnas.length * k, (chunk.startIdx + chunk.bloques.length) * k)})`
+                            : "";
+                        dibujarEncabezadoPaginaPdf(tituloBaseCf, subParte);
 
-                    doc.autoTable({
-                        startY: startYCf,
-                        head: construirCabeceraPdf('COMISIÓN DE FOMENTO', false),
-                        body: bodyCfPDF,
-                        theme: 'grid',
-                        margin: { left: 10, right: 10 },
-                        styles: { fontSize: 6.1, cellPadding: 1.2, halign: 'center', valign: 'middle', lineColor: [148, 163, 184], lineWidth: 0.15 },
-                        columnStyles: {
-                            0: { halign: 'left', fontStyle: 'bold' }
-                        },
-                        didParseCell: function(data) {
-                            if (data.section === 'body') {
-                                const rowMeta = filasComisionesRender[data.row.index];
-                                if (!rowMeta) return;
-                                if (rowMeta.tipo === 'total_general') {
-                                    data.cell.styles.fillColor = [226, 232, 240];
-                                    data.cell.styles.fontStyle = 'bold';
-                                } else if (rowMeta.tipo === 'total_provincia') {
-                                    data.cell.styles.fillColor = [203, 213, 225];
-                                    data.cell.styles.fontStyle = 'bold';
-                                } else if (rowMeta.tipo === 'coef_var') {
-                                    data.cell.styles.fillColor = [219, 234, 254];
-                                    data.cell.styles.fontStyle = 'bold';
-                                    data.cell.styles.textColor = [30, 58, 138];
+                        const startColVal = chunk.startIdx * k;
+                        const endColVal = startColVal + chunk.bloques.length * k;
+                        const cantDataCols = endColVal - startColVal;
+                        const { col0, col1, stylesObj } = calcularColumnStylesChunk(false, cantDataCols);
+
+                        const bodyCfPDF = filasComisionesRender.map(f => {
+                            const sliceVals = f.valores.slice(startColVal, endColVal);
+                            const valsFmt = sliceVals.map(v => typeof v === 'number' ? v.toLocaleString('es-AR') : v);
+                            return [f.localidadLabel, ...valsFmt];
+                        });
+
+                        doc.autoTable({
+                            startY: 24,
+                            head: construirCabeceraChunkPdf('COMISIÓN DE FOMENTO', false, chunk.bloques, { col0, col1 }),
+                            body: bodyCfPDF,
+                            theme: 'grid',
+                            tableWidth: 'wrap',
+                            margin: { left: marginX, right: marginX, top: 24, bottom: 12 },
+                            styles: {
+                                fontSize: 6.4,
+                                cellPadding: 1.4,
+                                halign: 'center',
+                                valign: 'middle',
+                                lineColor: [148, 163, 184],
+                                lineWidth: 0.15,
+                                overflow: 'linebreak'
+                            },
+                            columnStyles: stylesObj,
+                            didParseCell: function(data) {
+                                if (data.section === 'body') {
+                                    const rowMeta = filasComisionesRender[data.row.index];
+                                    if (!rowMeta) return;
+                                    if (rowMeta.tipo === 'total_general') {
+                                        data.cell.styles.fillColor = [226, 232, 240];
+                                        data.cell.styles.fontStyle = 'bold';
+                                    } else if (rowMeta.tipo === 'total_provincia') {
+                                        data.cell.styles.fillColor = [203, 213, 225];
+                                        data.cell.styles.fontStyle = 'bold';
+                                    } else if (rowMeta.tipo === 'coef_var') {
+                                        data.cell.styles.fillColor = [219, 234, 254];
+                                        data.cell.styles.fontStyle = 'bold';
+                                        data.cell.styles.textColor = [30, 58, 138];
+                                    }
                                 }
                             }
-                        }
+                        });
                     });
                 }
 
